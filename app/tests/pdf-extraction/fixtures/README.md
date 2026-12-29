@@ -172,6 +172,9 @@ only digits, punctuation, whitespace and markup, by these rules:
   hyphens, ligatures and composed accents; a `*` between two digits is kept). A
   quote with another apostrophe, quote mark, dash or bullet character, or
   without a space the page prints, is `failed` (`quote_not_on_page`).
+- A table quote is the cell at the row label (the text in the first column) and
+  column header the model gives. No such cell: the value is `failed` (`quote_not_on_page`), like a text quote that is
+  not on the page. More than one: `inconclusive`.
 - A value verifies when its quote, or the cited cell of a table, prints it, both
   normalized and with every dash character read as a hyphen-minus. Code has no
   rule about how a number is written, so a part of a number verifies too ("100"
@@ -206,7 +209,7 @@ only digits, punctuation, whitespace and markup, by these rules:
   value.
 - A text value or a notation is looked for where a number is: in its quote or in
   the cited cell. A text value may be part of a longer word; a notation has to be
-  a whole word, and one with a digit in it is inconclusive.
+  a whole word, and one with a digit in it is inconclusive when its quote is found.
 - An attribute with `options` also needs a reading in its `accepted` list.
 
 Everything domain-specific comes from the adapter. `boundary.jest.ts` fails when

@@ -535,13 +535,13 @@ describe("text values in a table", () => {
     ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
   });
 
-  it("does not verify a quote taken from another row than the locator", () => {
+  it("fails a quote taken from another row than the locator", () => {
     expect(
       hazardCell("Flooding", "Flooding", {
         rowLabel: "West",
         columnHeader: "Main hazard",
       }),
-    ).toEqual({ status: "inconclusive", issue: "visual_review_required" });
+    ).toEqual({ status: "failed", issue: "quote_not_on_page" });
   });
 
   it.each([

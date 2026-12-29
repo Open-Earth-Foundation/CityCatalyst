@@ -625,7 +625,7 @@ describe("table value read from the cited cell", () => {
     );
     expect(v.fields.value).toEqual({
       status: "failed",
-      issue: "number_not_in_quote",
+      issue: "quote_not_on_page",
     });
     expect(v.status).toBe("failed");
   });
@@ -685,20 +685,20 @@ describe("table value read from the cited cell", () => {
     });
   });
 
-  it("leaves the value inconclusive when the evidence does not locate one cell", () => {
+  it("fails a value whose quote is not where its locator says", () => {
     for (const locator of [
       { rowLabel: "Residential", columnHeader: null },
       { rowLabel: "Industrial", columnHeader: "Scope 1 (tCO2e)" },
     ]) {
       const [v] = verify(cellObs({ locator }), pages);
       expect(v.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "visual_review_required",
+        status: "failed",
+        issue: "quote_not_on_page",
       });
     }
   });
 
-  it("leaves the value inconclusive when the located cell is not the quoted text", () => {
+  it("fails a value that its located cell prints but its quote does not name", () => {
     const withNote = pageMap({
       page: 1,
       text: "...",
@@ -722,43 +722,56 @@ describe("table value read from the cited cell", () => {
       withNote,
     );
     expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "failed",
+      issue: "quote_not_on_page",
     });
   });
 
-  it("leaves the value inconclusive when the locator names two cells", () => {
-    const twoCells = [
+  describe("when the locator names two cells", () => {
+    const header = "Scope 1 (tCO2e)";
+    const twoCells = (second: string) => [
       {
         id: "p1_t1",
-        headers: ["Sector", "Scope 1 (tCO2e)", "Scope 1 (tCO2e)"],
-        rows: [["Commercial", "1,200", "1,300"]],
+        headers: ["Sector", header, header],
+        rows: [["Commercial", "1,200", second]],
       },
     ];
-    const twoTables = [
+    const twoRows = (second: string) => [
       {
         id: "p1_t1",
-        headers: ["Sector", "Scope 1 (tCO2e)"],
-        rows: [["Commercial", "1,200"]],
-      },
-      {
-        id: "p1_t2",
-        headers: ["Sector", "Scope 1 (tCO2e)"],
-        rows: [["Commercial", "1,300"]],
+        headers: ["Sector", header],
+        rows: [
+          ["Commercial", "1,200"],
+          ["Commercial", second],
+        ],
       },
     ];
-    for (const tables of [twoCells, twoTables]) {
-      const [v] = verify(
-        cellObs({
-          locator: { rowLabel: "Commercial", columnHeader: "Scope 1 (tCO2e)" },
-        }),
+    const twoTables = (second: string) =>
+      ["1,200", second].map((cell, i) => ({
+        id: "p1_t" + (i + 1),
+        headers: ["Sector", header],
+        rows: [["Commercial", cell]],
+      }));
+    const value = (tables: ParsedTable[]) =>
+      verify(
+        cellObs({ locator: { rowLabel: "Commercial", columnHeader: header } }),
         pageMap({ page: 1, text: "...", tables }),
-      );
-      expect(v.fields.value).toEqual({
+      )[0].fields.value;
+
+    it.each([
+      ["two columns", twoCells],
+      ["two rows", twoRows],
+      ["two tables", twoTables],
+    ])("the quote picks one of %s, unless both print it", (_name, tables) => {
+      expect(value(tables("1,300"))).toEqual({
+        status: "verified",
+        method: "exact_cell",
+      });
+      expect(value(tables("1,200"))).toEqual({
         status: "inconclusive",
         issue: "visual_review_required",
       });
-    }
+    });
   });
 
   it("never reads a value from the row-label column", () => {
@@ -964,7 +977,7 @@ describe("table context", () => {
     },
   );
 
-  it("leaves a table value inconclusive when only the page text has the number", () => {
+  it("fails a table value when the page has no parsed table", () => {
     const [v] = verify(
       tableObs({}),
       pageMap({
@@ -975,14 +988,14 @@ describe("table context", () => {
       }),
     );
     expect(v.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "failed",
+      issue: "quote_not_on_page",
     });
     expect(v.fields.scope).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });
-    expect(v.status).toBe("inconclusive");
+    expect(v.status).toBe("failed");
   });
 
   it("reads a table row flattened into text as separate numbers", () => {
@@ -995,8 +1008,8 @@ describe("table context", () => {
     });
     const [asTable] = verify(tableObs({}), page);
     expect(asTable.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "failed",
+      issue: "quote_not_on_page",
     });
   });
 
@@ -2370,7 +2383,7 @@ describe("a reported notation instead of a number", () => {
 
     it.each([
       ["850.2", "Commercial", "850.2"],
-      ["", "Residential", ""],
+      ["", "Industrial", "NE"],
     ])(
       "leaves the notation %j in a located cell inconclusive",
       (value, rowLabel, quote) => {
@@ -2387,7 +2400,7 @@ describe("a reported notation instead of a number", () => {
                 id: "p1_t1",
                 headers: ["Sector", header],
                 rows: [
-                  ["Residential", ""],
+                  ["Industrial", "NE"],
                   ["Commercial", "850.2"],
                 ],
               },
@@ -2412,14 +2425,14 @@ describe("a reported notation instead of a number", () => {
       });
     });
 
-    it("fails a notation that the located cell does not print", () => {
+    it("fails a notation whose quote is not the located cell", () => {
       const [v] = verify(
         cell({ rowLabel: "Commercial", columnHeader: header }),
         pages,
       );
       expect(v.fields.value).toEqual({
         status: "failed",
-        issue: "number_not_in_quote",
+        issue: "quote_not_on_page",
       });
     });
   });
@@ -3091,6 +3104,12 @@ describe("a quote copied with other typography", () => {
       "NE",
       "Seattle's waste sector: NE",
       "Lagos waste sector: NE",
+    ],
+    [
+      "is invented, for one with a digit",
+      "850",
+      "invented 850",
+      "Lagos waste sector: 850",
     ],
   ])("fails a notation whose quote %s", (_case, value, quote, text) => {
     const [v] = verify(notation(value, quote), onPage(text));

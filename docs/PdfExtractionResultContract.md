@@ -92,7 +92,7 @@ Per claim:
 
 - `verified`: the applicable evidence checks passed.
 - `failed`: the evidence definitively fails to support the claim.
-- `inconclusive`: we tried and could not establish whether the claim is supported (for example a number the model cannot read, or a table cell that needs visual review).
+- `inconclusive`: we tried and could not establish whether the claim is supported (for example a number the model cannot read, or a table quote that matches several cells).
 - `not_checked`: the check has not been performed.
 - `not_applicable`: the check does not apply to this observation (for example `unit` on a notation such as "NO").
 
@@ -111,8 +111,8 @@ How code checks the `value` claim:
   Code has no rule about how a number is written, so these wrong numbers verify, and are stored when their unit verifies too: a cut number ("100" out of "100 000", "1,200" out of "-1,200"), a misread decimal mark ("1.200" read as `1.200`) and a scale left out. This is accepted until an evaluation on real reports shows such an error is frequent, or a second reading exists (PR 3).
 
 - A text value is confirmed by presence: it occurs in its quote. It may be part of a longer word, or occur more than once. In a table it is looked for in the cited cell in the same way. A value that is not there is `inconclusive`.
-- A notation ("NE") has to be printed as a whole word at least once, in its quote or in the cited cell. Else it is `failed` (`number_not_in_quote`), like a number. A notation with a digit in it is `inconclusive`.
-- In a table the value is read from the cell that `locator.rowLabel` and `locator.columnHeader` locate, and the quote has to be that cell. With only one of the two, or none, the quote has to equal exactly one cell. When no table of the page has the quote as a cell, for example because the parser dropped the table, the value is never `verified`.
+- A notation ("NE") has to be printed as a whole word at least once, in its quote or in the cited cell. Else it is `failed` (`number_not_in_quote`), like a number. An empty notation, or one with a digit in it, is `inconclusive` when its quote is where the model says.
+- One condition comes first, the same for text and for a table: the quote is where the model says. A text quote is on the page. A table quote is a cell of the page's tables, at the row and column that `locator.rowLabel` and `locator.columnHeader` give; the row label is the text in the first column. When no cell matches, the value is `failed` (`quote_not_on_page`), whatever the page prints elsewhere and also when the parser dropped the table. When several match, it is `inconclusive` (`visual_review_required`): two rows with one label are told apart by the quote, unless both print it.
 
 How code checks every other claim, the `unit` and each attribute:
 

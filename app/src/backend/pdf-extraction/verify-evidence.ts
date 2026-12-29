@@ -6,8 +6,11 @@
  * reading (`interpretation`), checked in interpretation.ts only for a fit with
  * what is printed.
  *
- * - A quote is on the page when the normalized page text includes the normalized
- *   quote; for a table it is the cited cell.
+ * - First of all the value's quote has to be where the model says. A text quote is
+ *   on the page when the normalized page text includes it. A table quote is the
+ *   cell at the row label and column header the model gives; the row label is the
+ *   first column. Else the value failed, whatever the page prints elsewhere.
+ *   Several such cells leave it inconclusive.
  * - A value verifies when that quote or cell prints it. Code has no rule about how
  *   a number is written, so a part of a longer number verifies too (`printsValue`).
  * - A claim about a value (its unit and each attribute) verifies when the citation
@@ -35,7 +38,7 @@ import { checkInterpretation } from "./interpretation";
 import type { PageText } from "./page-text";
 import { occurs, quoteStarts, type TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "10";
+export const VERIFY_RULE_VERSION = "11";
 
 export interface ObservationVerification {
   observationId: string;
@@ -191,33 +194,26 @@ function verifyValue(
       method: exact ? "exact_text" : "normalized_text",
     };
   }
-  const quoted = (cell: string) => quote !== "" && tm.normalize(cell) === quote;
-  // The value is on the page but its quote is no parsed cell (the table may have
-  // been dropped): code cannot tell which cell it belongs to.
-  if (!page.tables.some(({ rows }) => rows.flat().some(quoted)))
-    return prints(page.text) ? inconclusive() : fail("quote_not_on_page");
-  // The value is read from the cell the cited row and column locate, not from
-  // any cell equal to the quote: a quote taken from another row would otherwise
-  // verify the amount for the wrong row. Without a full locator, the quote has
-  // to equal exactly one cell. Column 0 holds the row labels, not values.
+  // The quote has to be the cell at the row and column the item gives. Column 0
+  // holds the row labels, not values.
   const { rowLabel, columnHeader } = ev.locator ?? {};
-  const located = rowLabel != null && columnHeader != null;
   const cells = page.tables.flatMap(({ headers, rows }) =>
     rows.flatMap((row) =>
       row.filter(
         (cell, col) =>
           col !== 0 &&
+          quote !== "" &&
+          tm.normalize(cell) === quote &&
           agrees(rowLabel, row[0], tm) &&
-          agrees(columnHeader, headers[col], tm) &&
-          (located || quoted(cell)),
+          agrees(columnHeader, headers[col], tm),
       ),
     ),
   );
-  if (cells.length !== 1) return inconclusive();
-  if (!prints(cells[0])) return absent;
-  return quoted(cells[0])
+  if (cells.length === 0) return fail("quote_not_on_page");
+  if (cells.length > 1) return inconclusive();
+  return prints(cells[0])
     ? { status: "verified", method: "exact_cell" }
-    : inconclusive();
+    : absent;
 }
 
 /**
@@ -263,29 +259,32 @@ export function verifyObservations(
     const ev = evidence.get(obs.claimEvidence.value ?? "");
     const { value } = obs.printed;
     const amount = !notation && valueKind === "number";
+    // A notation replaces an amount, so it never prints one: an empty notation or
+    // one with a digit ("850.2" sent as a notation) is printed nowhere.
+    const noNotation =
+      notation && (textMatch.normalize(value) === "" || /\p{N}/u.test(value));
     // Only a number has its dashes folded; only a notation has to be a whole
     // word, since a short key is inside almost any quote.
     const prints = (text: string) => {
+      if (noNotation) return false;
       if (amount) return printsValue(text, value, textMatch);
       if (notation) return occurs(text, value, textMatch);
       const target = textMatch.normalize(value);
       return target !== "" && textMatch.normalize(text).includes(target);
     };
-    // A notation replaces an amount, so it never prints one: an empty notation or
-    // one with a digit ("850.2" sent as a notation) is inconclusive.
-    const noNotation =
-      notation && (textMatch.normalize(value) === "" || /\p{N}/u.test(value));
+    const absent =
+      amount || (notation && !noNotation)
+        ? fail("number_not_in_quote")
+        : inconclusive();
     const outcomes: ObservationVerification["fields"] = {
-      value: noNotation
-        ? inconclusive()
-        : verifyValue(
-            ev,
-            ev && pages.get(ev.page),
-            prints,
-            amount || notation ? fail("number_not_in_quote") : inconclusive(),
-            amount,
-            textMatch,
-          ),
+      value: verifyValue(
+        ev,
+        ev && pages.get(ev.page),
+        prints,
+        absent,
+        amount,
+        textMatch,
+      ),
     };
     const valueVerified = outcomes.value?.status === "verified";
 

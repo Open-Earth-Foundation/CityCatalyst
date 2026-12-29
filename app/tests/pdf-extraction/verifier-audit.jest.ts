@@ -754,7 +754,7 @@ const CASES: AuditCase[] = [
       reference: "I.1.1",
     },
     now: {
-      value: I,
+      value: "failed",
       unit: I,
       scope: I,
       rowLabel: I,
@@ -793,7 +793,7 @@ const CASES: AuditCase[] = [
     page: REPEATED_ROW_LABEL,
     evidence: cell("Residential", "tCO2e"),
     printed: { value: "1,200", unit: T, rowLabel: "Residential" },
-    now: { value: I, unit: I, rowLabel: I, stored: null },
+    now: { value: V, unit: V, rowLabel: V, stored: STORED_1200 },
     expected: { value: V, unit: V, rowLabel: V },
   },
   {

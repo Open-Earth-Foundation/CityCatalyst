@@ -386,8 +386,8 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     ]);
   });
 
-  it("keeps the issue of a value already left inconclusive", () => {
-    // The cited cell is in no parsed table, so its value needs a visual check.
+  it("keeps the issue of a value that already failed", () => {
+    // The cited cell is in no parsed table.
     const result = run(
       ghgiAdapter,
       {
@@ -425,10 +425,10 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
     );
     const [o] = result.observations;
     expect(o.verification.fields.value).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
+      status: "failed",
+      issue: "quote_not_on_page",
     });
-    expect(o.verification.status).toBe("inconclusive");
+    expect(o.verification.status).toBe("failed");
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_flagged", "value"],
     ]);

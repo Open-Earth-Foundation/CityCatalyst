@@ -257,6 +257,53 @@ describe("checked evidence for a single observation", () => {
     );
   }
 
+  // Mirco's example (review of PR 3527): the amount is printed elsewhere on the
+  // page, but nowhere does the page print the quote.
+  it.each([
+    ["text", "850"],
+    ["text", "1850"],
+    ["table", "850"],
+    ["table", "1850"],
+  ] as const)(
+    "sends an invented %s quote to another reading when the page prints %s elsewhere",
+    (kind, lights) => {
+      const markdown = [
+        "| Sector | Scope 1 (tCO2e) |",
+        "| --- | --- |",
+        "| Residential | 1200 |",
+        "",
+        "Streetlights installed: " + lights + ".",
+      ].join("\n");
+      const result = checkResult(
+        markdown,
+        {
+          id: "invented",
+          page: 1,
+          kind,
+          quote: "850 per resident",
+          locator:
+            kind === "table"
+              ? { rowLabel: "Residential", columnHeader: "Scope 1 (tCO2e)" }
+              : null,
+        },
+        { value: "850", scope: null },
+        { unit: "invented" },
+        [],
+        ghgiAdapter,
+        reading(["per_unit"]),
+      );
+      const [observation] = result.observations;
+      expect(observation.verification.fields.value).toEqual({
+        status: "failed",
+        issue: "quote_not_on_page",
+      });
+      expect(observation.normalized).toBeNull();
+      expect(new Set(result.issues.map(({ kind }) => kind))).toEqual(
+        new Set(["processing"]),
+      );
+    },
+  );
+
   describe("a scale printed only in the caption of a table", () => {
     const caption = "Tabela 3: Emissões, em milhares de tCO2e";
     const page = [
@@ -1441,7 +1488,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("10+4");
+    ).toBe("11+4");
   });
 
   // The model reads the whole printed label as combined, in any language.
@@ -1717,7 +1764,7 @@ describe("checked evidence for a single observation", () => {
         { unit: "cell", scope: "cell" },
       );
       expect(observation.verification.status).toBe(
-        shortRow ? "inconclusive" : "verified",
+        shortRow ? "failed" : "verified",
       );
       expect(observation.normalized?.value).toBe(shortRow ? undefined : "1.25");
     },

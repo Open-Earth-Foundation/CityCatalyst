@@ -34,7 +34,63 @@
  *           format: uuid
  *     responses:
  *       200:
- *         description: Access status returned for provided context.
+ *         description: The user's access for the most specific context given (inventory, then city, then project, then organization). A user without access gets hasAccess false and userRole NO_ACCESS, not an error.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [data]
+ *               properties:
+ *                 data:
+ *                   type: object
+ *                   required: [hasAccess, userRole, organizationId, context]
+ *                   properties:
+ *                     hasAccess:
+ *                       type: boolean
+ *                     userRole:
+ *                       type: string
+ *                       enum: [ORG_ADMIN, PROJECT_ADMIN, COLLABORATOR, PUBLIC_READER, NO_ACCESS]
+ *                       description: The user's role in this context. PUBLIC_READER is read access to a public inventory.
+ *                     organizationId:
+ *                       type: string
+ *                       format: uuid
+ *                       nullable: true
+ *                       description: The organization that owns the context, or null without access.
+ *                     context:
+ *                       type: object
+ *                       description: The one context that was checked.
+ *                       properties:
+ *                         organizationId:
+ *                           type: string
+ *                           format: uuid
+ *                         projectId:
+ *                           type: string
+ *                           format: uuid
+ *                         cityId:
+ *                           type: string
+ *                           format: uuid
+ *                         inventoryId:
+ *                           type: string
+ *                           format: uuid
+ *             examples:
+ *               collaborator:
+ *                 summary: A collaborator on a city
+ *                 value:
+ *                   data:
+ *                     hasAccess: true
+ *                     userRole: COLLABORATOR
+ *                     organizationId: "2b1c7a4e-3f6d-4a8b-9c0d-1e2f3a4b5c6d"
+ *                     context:
+ *                       cityId: "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f"
+ *               noAccess:
+ *                 summary: No access to this project
+ *                 value:
+ *                   data:
+ *                     hasAccess: false
+ *                     userRole: NO_ACCESS
+ *                     organizationId: null
+ *                     context:
+ *                       projectId: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a"
  *       400:
  *         description: No resource ID provided.
  *       401:

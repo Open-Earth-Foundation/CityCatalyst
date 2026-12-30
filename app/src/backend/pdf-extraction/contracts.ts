@@ -1,0 +1,641 @@
+// Shared contracts for the PDF extraction service. Files in this folder import
+// each other by relative path and nothing from the rest of the app.
+import * as z from "zod/v4";
+
+export const CONTRACT_VERSION = "1";
+/**
+ * What code established about a claim or an observation. `inconclusive`: code
+ * could not establish whether the page supports it; the `kind` of its issue
+ * says who resolves it.
+ */
+export type FieldStatus = "verified" | "inconclusive" | "failed";
+type CoreIssueCode =
+  | "quote_not_on_page"
+  | "number_not_in_quote"
+  | "unsupported_unit"
+  | "visual_review_required"
+  | "interpretation_flagged"
+  | "interpretation_unsupported"
+  | "invalid_component";
+/** A check of an adapter prefixes its codes: "ghgi.scope_unresolved". */
+export type IssueCode = CoreIssueCode | `${string}.${string}`;
+export type JobStatus = "queued" | "running" | "completed" | "failed";
+export type FailureCode =
+  | "no_saved_response"
+  | "invalid_model_output"
+  | "source_unavailable"
+  | "source_changed"
+  | "page_text_failed"
+  | "attempts_exhausted"
+  | "internal_error";
+
+export const extractionRequestSchema = z.object({
+  contractVersion: z.literal(CONTRACT_VERSION),
+  requestingModule: z.string().min(1),
+  ingestItemId: z.string().optional(),
+  idempotencyKey: z.uuid(),
+  // The caller names the document version. The extractor obtains download
+  // access from CC Core when its worker runs, so a signed URL never appears in
+  // stored requests, results, artifacts, logs or errors.
+  source: z.strictObject({
+    documentId: z.uuid(),
+    version: z.number().int().positive(),
+  }),
+  requestedCategories: z.array(z.string().min(1)).min(1),
+  documentType: z.string().optional(),
+  scope: z.object({ mode: z.literal("full_document") }),
+  // The adapter validates the context against its own schema.
+  context: z.unknown(),
+});
+export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
+
+// Strict structured-output modes (OpenAI's included) need every property
+// listed as required and no others: a value that may be unknown is null, never
+// omitted. No lower bound on page: a bad page must not fail the whole run,
+// verification flags it later.
+export const candidateEvidenceSchema = z.strictObject({
+  id: z.string().min(1),
+  page: z.number().int(),
+  printedPageLabel: z.string().nullable(),
+  kind: z.enum(["text", "table"]),
+  quote: z.string(),
+  locator: z
+    .strictObject({
+      rowLabel: z.string().nullable(),
+      columnHeader: z.string().nullable(),
+    })
+    .nullable(),
+});
+
+/**
+ * What `printed.value` holds: the field's own kind of value (a number or a
+ * text), or a notation the document prints instead of it ("NE", "not
+ * estimated"). Only fields that list `notations` accept a notation.
+ */
+export type ObservationValueKind = "value" | "notation";
+
+export const INTERPRETATION_STATEMENTS = [
+  "affirmed",
+  "negated",
+  "conditional",
+  "unclear",
+] as const;
+export const INTERPRETATION_QUANTITIES = [
+  "absolute",
+  "per_unit",
+  "share",
+  "range",
+  "approximate",
+  "bound",
+] as const;
+export type InterpretationQuantity = (typeof INTERPRETATION_QUANTITIES)[number];
+export const INTERPRETATION_SIGNS = [
+  "positive",
+  "negative",
+  "unclear",
+] as const;
+
+/**
+ * How the model reads the sentence or cell around a value: whether the
+ * document states it, denies it or makes it depend on something, what kinds
+ * of amount a number is, whether the document prints it as negative, which
+ * number its digits stand for, which option each printed attribute is and, for a
+ * field with a conversion, which of its units the printed unit is. Code cannot
+ * read natural language reliably, so it only checks the words the model cites
+ * and the digits it reads, and leaves anything unusual inconclusive. The schema
+ * of an adapter without a number field has no `quantity`, `sign`, `number` or
+ * `multiplier`.
+ */
+export interface Interpretation {
+  statement: (typeof INTERPRETATION_STATEMENTS)[number];
+  /**
+   * Number values only: every kind the amount is, each once ("about 10-15 t
+   * per resident" is approximate, range and per_unit); empty when the model
+   * cannot tell. Null for text values and notations.
+   */
+  quantity?: readonly InterpretationQuantity[] | null;
+  /**
+   * Number values only: whether the document prints the amount as negative,
+   * with a minus sign or, in accounting notation, in brackets; "unclear" when
+   * the model cannot tell. Null for text values and notations.
+   */
+  sign?: (typeof INTERPRETATION_SIGNS)[number] | null;
+  /**
+   * Number values only: the number `printed.value` stands for, with a point as
+   * the decimal mark, every printed digit and nothing else ("1200.50" for
+   * "1.200,50"): no sign, scale or unit. Code compares its digits with the
+   * printed ones (`readNumber`). Null when the model cannot tell, and for text
+   * values and notations.
+   */
+  number?: string | null;
+  /**
+   * Only for an adapter with an attribute that has `options`: for each such
+   * attribute, which option the printed text is, in whatever language it is
+   * printed, or `READING_UNCLEAR`. Null when the attribute is not printed. An
+   * attribute with `options` verifies only under a reading it accepts
+   * (`AdapterAttribute.accepted`).
+   */
+  readings?: Record<string, string | null>;
+  /**
+   * Only for an adapter that has a field with a conversion: which of the
+   * field's units (the keys of `UnitConversion.rules`) the printed unit is, in
+   * whatever language or abbreviation it is printed. `UNIT_READING_OTHER` is a
+   * unit the list does not have, `READING_UNCLEAR` one the model cannot tell.
+   * Null when no unit is printed or the field has no conversion.
+   */
+  unit?: string | null;
+  /**
+   * What the scale printed with the value (`printed.scale`) multiplies it by,
+   * in whatever language it is printed ("million", "millones", "milhões" are
+   * all 1000000): a power of ten from 10 to 10^12. Null when no scale is
+   * printed. Code checks that the citation prints the scale and multiplies.
+   */
+  multiplier?: number | null;
+  /** One short sentence. */
+  reason: string;
+  /** Words copied from the quote the value cites, or null. */
+  reasonQuote: string | null;
+}
+
+/** The unit reading of a printed unit the field's conversion does not list. */
+export const UNIT_READING_OTHER = "other";
+/** The reading of a printed unit or attribute the model cannot tell. */
+export const READING_UNCLEAR = "unclear";
+
+/**
+ * The units the model picks from in `interpretation.unit`: the keys of every
+ * field's `conversion.rules`, in field order, each once.
+ */
+export function unitReadings(fields: readonly AdapterField[]): string[] {
+  return [
+    ...new Set(fields.flatMap((f) => [...(f.conversion?.rules.keys() ?? [])])),
+  ];
+}
+
+/** The multipliers a printed scale may have: 10 to 10^12. */
+export const SCALE_MULTIPLIERS = Array.from(
+  { length: 12 },
+  (_, i) => 10 ** (i + 1),
+);
+
+export interface CandidateOutput {
+  observations: Array<{
+    fieldId: string;
+    valueKind: ObservationValueKind;
+    /**
+     * `scale` is not a claim: it is the scale word or symbol printed with the
+     * value ("million", "millones"), exactly as printed, or null. It must be
+     * in the value's quote or, for a table cell, in the header of its column;
+     * `interpretation.multiplier` says what it is worth.
+     * Every other key is an attribute the adapter declares. All are optional in
+     * this type; the output schema requires those the adapter has.
+     */
+    printed: {
+      value: string;
+      unit?: string | null;
+      scale?: string | null;
+    } & Record<string, string | null | undefined>;
+    /** An evidence id per claim; null when the claim has none. */
+    claimEvidence: Partial<Record<string, string | null>>;
+    componentOf: number | null;
+    /** Position, from 0, of the group item a grouped field's value belongs to; null otherwise. */
+    group: number | null;
+    interpretation: Interpretation;
+  }>;
+  evidence: Array<z.infer<typeof candidateEvidenceSchema>>;
+  /** The physical pages the model searched for each field. A field without an entry was not searched. */
+  pagesReviewed: Array<{ fieldId: string; pages: number[] }>;
+}
+
+/**
+ * The strict output schema of one adapter: only its field IDs and the
+ * attributes it declares. Every object is strict and requires every property it
+ * declares, so the JSON Schema has `additionalProperties: false` and a full
+ * `required` list at every level, as strict structured-output modes need. A
+ * claim the page does not give, and the evidence id of such a claim, are null.
+ * `valueKind` offers "notation" only when a field accepts one; with several
+ * fields, parsing rejects a notation on a field that does not. The keys about
+ * amounts (`unit` and `scale` in `printed`, `unit` in `claimEvidence`,
+ * `quantity`, `sign`, `number` and `multiplier` in `interpretation`) exist only
+ * with a number field; `interpretation.readings` only with an attribute that has
+ * `options`; `interpretation.unit` only with a field that has a conversion, and
+ * it offers the units of the conversions (`unitReadings`), "other" and "unclear".
+ */
+export function buildCandidateSchema(input: {
+  fields: readonly AdapterField[];
+  attributes: readonly AdapterAttribute[];
+}): z.ZodType<CandidateOutput> {
+  const amounts = input.fields.some((f) => f.valueKind === "number");
+  const units = unitReadings(input.fields);
+  const text = z.string().nullable();
+  const attributes = Object.fromEntries(
+    input.attributes.map(({ id }) => [id, text]),
+  );
+  const readings = Object.fromEntries(
+    input.attributes.flatMap(({ id, options }) =>
+      options ? [[id, z.enum([...options, READING_UNCLEAR]).nullable()]] : [],
+    ),
+  );
+  const fieldId = z.enum(
+    input.fields.map((f) => f.id) as [string, ...string[]],
+  );
+  const valueKinds: ObservationValueKind[] = input.fields.some(acceptsNotation)
+    ? ["value", "notation"]
+    : ["value"];
+  const observation = z.strictObject({
+    fieldId,
+    valueKind: z.enum(valueKinds),
+    printed: z.strictObject({
+      value: z.string(),
+      ...(amounts ? { unit: text, scale: text } : {}),
+      ...attributes,
+    }),
+    claimEvidence: z.strictObject({
+      value: text,
+      ...(amounts ? { unit: text } : {}),
+      ...attributes,
+    }),
+    componentOf: z.number().int().nullable(),
+    group: z.number().int().nullable(),
+    // The keys in the order the model writes them.
+    interpretation: z.strictObject({
+      statement: z.enum(INTERPRETATION_STATEMENTS),
+      ...(amounts
+        ? {
+            // A repeated kind is flagged by checkInterpretation: one slip in
+            // the model's reading must not fail the whole run.
+            quantity: z.array(z.enum(INTERPRETATION_QUANTITIES)).nullable(),
+            sign: z.enum(INTERPRETATION_SIGNS).nullable(),
+            // A malformed number is flagged by checkInterpretation too.
+            number: text,
+          }
+        : {}),
+      ...(Object.keys(readings).length > 0
+        ? { readings: z.strictObject(readings) }
+        : {}),
+      ...(units.length > 0
+        ? {
+            unit: z
+              .enum([...units, UNIT_READING_OTHER, READING_UNCLEAR])
+              .nullable(),
+          }
+        : {}),
+      ...(amounts
+        ? {
+            // An enum, so strict structured output cannot return any other
+            // number.
+            multiplier: z
+              .literal(SCALE_MULTIPLIERS as [number, ...number[]])
+              .nullable(),
+          }
+        : {}),
+      reason: z.string(),
+      reasonQuote: text,
+    }),
+  });
+  return z.strictObject({
+    observations: z.array(observation),
+    evidence: z.array(candidateEvidenceSchema),
+    pagesReviewed: z.array(
+      z.strictObject({ fieldId, pages: z.array(z.number().int()) }),
+    ),
+  }) as unknown as z.ZodType<CandidateOutput>;
+}
+
+/**
+ * Converts a printed amount of one field to the unit the adapter reports it in.
+ * Declared here for the core to consume; fields without one are not converted.
+ */
+export interface UnitConversion {
+  target: string;
+  /**
+   * How each unit the field accepts converts to the target. The keys are the
+   * units the model picks from (`interpretation.unit`), so none may be named
+   * "other" or "unclear"; the adapter's prompt says what each one is.
+   */
+  rules: ReadonlyMap<string, { rule: string; places: number }>;
+}
+
+/** One value an adapter extracts. */
+export interface AdapterField {
+  id: string;
+  valueKind: "number" | "text";
+  conversion?: UnitConversion;
+  /**
+   * The known notation keys the document may print instead of a value ("NE").
+   * A non-empty list lets the field accept a notation, and any other printed
+   * notation text is accepted too ("not estimated"). Nothing generates the
+   * prompt from it: the adapter's prompt documents the same keys by hand.
+   */
+  notations?: readonly string[];
+  /**
+   * The kinds of amount a number field reports. An amount stays verified only
+   * when the model reads at least one kind and every kind it reads is listed.
+   * Without a list a number field accepts only "absolute". Registration
+   * reports a list on a text field and an empty list.
+   */
+  acceptedQuantities?: readonly InterpretationQuantity[];
+  /**
+   * The structured value this text field is one part of, such as "A2.1b" for
+   * the field "A2.1b.name"; the field ID starts with "<group>.". The core
+   * keeps one string per value: each part has its own outcome, and the adapter
+   * rebuilds the items from the observations' group index. Which parts belong
+   * together is the model's reading: code checks only that each part has a
+   * usable index and that no item has a part twice.
+   */
+  group?: string;
+}
+
+/** The context of a value, named by the adapter. */
+export interface AdapterAttribute {
+  id: string;
+  /** What the printed text may be read as; the core adds READING_UNCLEAR. */
+  options?: readonly string[];
+  /** The options under which the attribute verifies. Goes with `options`. */
+  accepted?: readonly string[];
+}
+
+export function acceptsNotation(field: AdapterField): boolean {
+  return (field.notations?.length ?? 0) > 0;
+}
+
+/**
+ * The field an observation names. The strict output schema already rejects
+ * other IDs, so a miss is a programming error, not bad model output.
+ */
+export function fieldById(
+  fields: readonly AdapterField[],
+  fieldId: string,
+): AdapterField {
+  const field = fields.find((f) => f.id === fieldId);
+  if (!field) throw new Error(`Unknown adapter field: ${fieldId}`);
+  return field;
+}
+
+export interface SourceRef {
+  documentId: string;
+  version: number;
+}
+
+/** Copies only the reference fields, so nothing else on a source object reaches a result. */
+export function toSourceRef(source: SourceRef): SourceRef {
+  return { documentId: source.documentId, version: source.version };
+}
+
+export interface FieldOutcome {
+  status: FieldStatus;
+  method?:
+    | "exact_text"
+    | "normalized_text"
+    | "exact_cell"
+    | "column_header"
+    | "row_label"
+    | "in_quote";
+  issue?: IssueCode;
+}
+
+/**
+ * Who resolves an issue. `human_judgment`: a person has to decide, because no
+ * further reading can settle it, or, for now, because the model reads a printed
+ * unit as one the field does not list (`unsupported_unit`; whether a second
+ * reading looks first is decided in PR 3). `processing`: more processing can
+ * resolve it (a second independent reading, a visual check of a table, another
+ * search).
+ * `excluded`: nobody looks again; the model read the value clearly, the field
+ * does not accept that reading and code has no reason to doubt it, so the
+ * observation is left out. `issueKind` in pipeline.ts decides it.
+ */
+export type IssueKind = "human_judgment" | "processing" | "excluded";
+
+export interface Issue {
+  id: string;
+  code: IssueCode;
+  kind: IssueKind;
+  observationId?: string;
+  /** The claim it is about: `value`, `unit` or an attribute. */
+  field?: string;
+  /**
+   * Context for whoever resolves the issue: the second reading or, for
+   * `human_judgment`, a person. Interpretation issues carry the model's
+   * reading; group issues carry `check`, the index and the field or field group
+   * it concerns (see `checkGroups` in pipeline.ts); `invalid_component` carries
+   * `check` and the `componentOf` index (see `checkComponents`).
+   */
+  detail?: Record<
+    string,
+    string | number | readonly string[] | Record<string, string | null> | null
+  >;
+}
+
+/**
+ * An issue as a check raises it. `buildCheckedResult` gives it its final `id`
+ * and its `kind`, once the observation's final status is known.
+ */
+export type IssueDraft = Omit<Issue, "kind">;
+
+export interface CheckedObservation {
+  /** "obs_<n>", n from 1, by position in candidates. */
+  observationId: string;
+  fieldId: string;
+  printed: CandidateOutput["observations"][number]["printed"];
+  claimEvidence: CandidateOutput["observations"][number]["claimEvidence"];
+  /** Position in candidates of the total this value is a component of. */
+  componentOf: number | null;
+  /** Group item index of a grouped field's value; null for other fields. */
+  group: number | null;
+  /** The printed notation when the document gives one instead of a value; it is never parsed or converted. */
+  notation: string | null;
+  parsed: {
+    /**
+     * `interpretation.number`, negated when `interpretation.sign` is
+     * `negative`, times `interpretation.multiplier` when one is read.
+     */
+    value: string;
+    /** The model's unit reading, or the printed unit when the field has no conversion. */
+    unit: string | null;
+  } | null;
+  normalized: { value: string; unit: string; rule: string } | null;
+  /**
+   * The model's reading of the value, copied as returned. It is model-sourced:
+   * code only checks that it fits what is printed and leaves anything other
+   * than an affirmed amount of accepted kinds inconclusive (see
+   * `checkInterpretation`).
+   */
+  interpretation: Interpretation;
+  verification: {
+    status: FieldStatus;
+    /** By claim: `value`, `unit` and each attribute. */
+    fields: Partial<Record<string, FieldOutcome>>;
+    ruleVersion: string;
+  };
+}
+
+/**
+ * Whether the extractor returned something for a field, apart from whether it
+ * verified. `found`: at least one observation, whatever its verification
+ * status. `not_found_in_scope`: no observation, and the pages in
+ * `pagesSearched` were searched for the field. `not_searched`: no observation
+ * and no page searched for the field.
+ */
+export type FieldCoverageState =
+  "found" | "not_found_in_scope" | "not_searched";
+
+export interface FieldCoverage {
+  fieldId: string;
+  state: FieldCoverageState;
+  /** Physical pages the method reports it searched for this field, sorted. */
+  pagesSearched: number[];
+}
+
+export interface CheckedResult {
+  contractVersion: "1";
+  runId: string;
+  source: SourceRef;
+  adapter: { id: string; version: string };
+  observations: CheckedObservation[];
+  evidence: Array<
+    CandidateOutput["evidence"][number] & {
+      documentId: string;
+      version: number;
+    }
+  >;
+  coverage: {
+    requestedScope: string;
+    documentPages: number | null;
+    modelReportedReviewed: number;
+    pagesWithVerifiedEvidence: number;
+    /** One entry per adapter field: what was searched, separate from verification. */
+    fields: FieldCoverage[];
+  };
+  issues: Issue[];
+  /** The worst observation status; `inconclusive` when there is no observation, never `verified`. */
+  qualityStatus: FieldStatus;
+  lineage: {
+    rawOutputRef: string;
+    verificationRef: string;
+    conversionRef: string;
+  };
+}
+
+export interface UsageRecord {
+  model: string | null;
+  promptTokens: number;
+  completionTokens: number;
+  estimatedCostUsd: string | null;
+  priceTableVersion: string;
+}
+
+export interface AcceptedResponse {
+  source: SourceRef;
+  jobs: Array<{
+    runId: string;
+    categories: string[];
+    adapter: { id: string; version: string };
+    status: JobStatus;
+  }>;
+}
+
+export interface RunStatus {
+  runId: string;
+  source: SourceRef;
+  adapter: { id: string; version: string };
+  status: JobStatus;
+  resultRef: string | null;
+  /** Whether an issue needs a person's judgment (`human_judgment`). */
+  reviewRequired: boolean | null;
+  /**
+   * Whether more processing is due: a `processing` issue, a result with no
+   * observation, or a field that was never searched.
+   */
+  processingRequired: boolean | null;
+  counts: {
+    candidates: number;
+    verified: number;
+    inconclusive: number;
+    failed: number;
+  } | null;
+  coverage: CheckedResult["coverage"] | null;
+  failure: { code: FailureCode; message: string } | null;
+  timings: {
+    queuedAt: string;
+    startedAt: string | null;
+    completedAt: string | null;
+    queueWaitMs: number | null;
+    activeMs: number | null;
+  };
+  usage: UsageRecord | null;
+}
+
+export interface ExtractionAdapter<Ctx = unknown> {
+  id: string;
+  version: string;
+  /** Absolute path of the adapter's folder; `prompt` and `additionalPrompts` resolve against it. */
+  resourceDir: string;
+  matches: Array<{ module: string; category: string }>;
+  contextSchema: z.ZodType<Ctx>;
+  outputSchema: z.ZodType<CandidateOutput>;
+  /** Paths relative to `resourceDir`. */
+  prompt: string;
+  additionalPrompts: string[];
+  /** The fields this adapter extracts; each observation names one. */
+  fields: readonly AdapterField[];
+  /** The context each observation prints next to its value and unit. */
+  attributes: readonly AdapterAttribute[];
+  checks: Array<(observations: CheckedObservation[]) => IssueDraft[]>;
+}
+
+/** "<stage>:<jobId>:<attempt>" */
+export type ArtifactRef = string;
+
+export interface ExtractionMethodInput {
+  source: SourceRef;
+  contentHash: string;
+  adapter: { id: string; version: string };
+  scope: ExtractionRequest["scope"];
+  context: unknown;
+}
+
+export type MethodCheckpoint = Record<string, unknown>;
+
+export interface ExtractionIssue {
+  code: FailureCode;
+  message: string;
+}
+
+// rawOutput is the raw value; the runner stores it and turns it into an ArtifactRef.
+export type ExtractionStep =
+  | { state: "pending"; checkpoint: MethodCheckpoint }
+  | {
+      state: "complete";
+      rawOutput: unknown;
+      candidates: unknown;
+      usage: {
+        model: string | null;
+        promptTokens: number;
+        completionTokens: number;
+      };
+    }
+  | { state: "failed"; issue: ExtractionIssue; rawOutput?: unknown };
+
+export interface PdfDataExtractionMethod {
+  id: string;
+  version: string;
+  start(
+    input: ExtractionMethodInput,
+    submissionKey: string,
+  ): Promise<ExtractionStep>;
+  resume(
+    input: ExtractionMethodInput,
+    checkpoint: MethodCheckpoint,
+  ): Promise<ExtractionStep>;
+}
+
+export class ExtractionStageError extends Error {
+  constructor(
+    public code: FailureCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ExtractionStageError";
+  }
+}

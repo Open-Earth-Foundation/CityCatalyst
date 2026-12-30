@@ -5,10 +5,8 @@ import {
   CCRA_MAX_PDF_BYTES,
   CcraIngestPlugin,
 } from "@/backend/ingest/plugins/CcraIngestPlugin";
-import {
-  normalizeForQuoteMatch,
-  verifyQuotes,
-} from "@/backend/ingest/plugins/ccra/verify-quotes";
+import { verifyQuotes } from "@/backend/ingest/plugins/ccra/verify-quotes";
+import { normalizeForQuoteMatch } from "@/backend/pdf-extraction/text-match";
 import { splitOcrPages } from "@/backend/ingest/plugins/ccra/extract-crva-fields";
 import type { CrvaDraftBundle } from "@/backend/ingest/plugins/ccra/draft-schema";
 import type { IngestPluginContext } from "@/backend/ingest/plugin";
@@ -564,6 +562,77 @@ describe("verifyQuotes", () => {
     const value = quoteValue("Desempleo. Tasa de desempleo registrado");
 
     expect(verifyQuotes([value], pages).verified).toEqual([value]);
+  });
+
+  it("matches a quote that differs from the page only in a line break", () => {
+    const pages = new Map([
+      [1, "The city's flood risk is rising.\nHeat waves are longer."],
+    ]);
+    const value = quoteValue(
+      "The city's flood risk is rising. Heat waves are longer.",
+    );
+
+    expect(verifyQuotes([value], pages).verified).toEqual([value]);
+  });
+
+  it.each([
+    [
+      "a curly apostrophe",
+      "The city's flood risk is rising.\nHeat waves are longer.",
+      "The city\u2019s flood risk is rising.",
+    ],
+    [
+      "quote marks, dashes and a joined line break",
+      "Seg\u00fan O\u2019Neill \u2013 2015, el plan clim\u00e1tico- resiliente",
+      "O'Neill - 2015, el plan clim\u00e1tico-resiliente",
+    ],
+    [
+      "a dropped space after punctuation",
+      "En el periodo 1970-2015 (Gobierno de la Ciudad)",
+      "periodo 1970-2015(Gobierno",
+    ],
+  ])("drops a quote that differs in %s", (_case, page, quote) => {
+    const { verified, dropped } = verifyQuotes(
+      [quoteValue(quote)],
+      new Map([[1, page]]),
+    );
+
+    expect(verified).toEqual([]);
+    expect(dropped).toEqual([
+      { fieldId: "A1.1", page: 1, quote, reason: "quote_not_on_page" },
+    ]);
+  });
+
+  it("does not match a quote that joined two words", () => {
+    const value = {
+      fieldId: "A1.1",
+      value: "Madrid",
+      source: { file: "f", page: 1, quote: "el clima deCABA es templado" },
+      origin: "ai_draft",
+      confirmed: false,
+    } as const;
+
+    expect(
+      verifyQuotes(
+        [value],
+        new Map([[1, "En general el clima de CABA es templado"]]),
+      ).verified,
+    ).toEqual([]);
+  });
+
+  it("does not match a quote whose digit differs", () => {
+    const value = {
+      fieldId: "A1.1",
+      value: "Madrid",
+      source: { file: "f", page: 1, quote: "O'Neill - 2015, el plan" },
+      origin: "ai_draft",
+      confirmed: false,
+    } as const;
+
+    expect(
+      verifyQuotes([value], new Map([[1, "O'Neill - 2016, el plan"]]))
+        .dropped[0]?.reason,
+    ).toBe("quote_not_on_page");
   });
 
   it("matches a quote with decomposed accents", () => {

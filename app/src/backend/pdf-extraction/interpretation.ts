@@ -198,9 +198,11 @@ export function checkInterpretation(input: {
   // converts, so it exists exactly when the field has a conversion and a unit
   // is printed. A reading of "unclear" is checked where the unit claim is
   // verified, a unit the field does not list where the amount is converted.
+  // Only an amount has a unit: the unit claim of a notation does not apply
+  // (`not_applicable` in the verifier), so a printed one needs no reading.
   const unit = interpretation.unit ?? null;
   if (field.conversion && printedUnit !== null) {
-    if (unit === null)
+    if (unit === null && amount)
       flags.push({
         code: "interpretation_flagged",
         field: "unit",

@@ -9,9 +9,9 @@ import type { FieldOutcome, SourceArtifact } from "./contracts";
 /**
  * Gives each evidence item the ID of the one artifact of its page. When the
  * page has none or several, code cannot tell which text the model read, so the
- * item gets null and every claim that cites it is inconclusive
- * (`source_artifact_unavailable`, see `verifyObservations`). An artifact
- * listed twice counts once.
+ * item gets null. When that page is one of the document's, every claim that
+ * cites the item is inconclusive (`source_artifact_unavailable`, see
+ * `verifyObservations`). An artifact listed twice counts once.
  */
 export function assignSourceArtifacts<E extends { page: number }>(
   evidence: E[],

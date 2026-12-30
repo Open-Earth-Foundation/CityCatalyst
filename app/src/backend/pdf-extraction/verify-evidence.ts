@@ -23,8 +23,10 @@
  *   header of its column has to print it (`scalePrinted`).
  *
  * Before any of this, a citation has to come from one text or image the method
- * gave the model (`assignSourceArtifacts`): when its page has none or several,
- * every claim that cites it is inconclusive (`source_artifact_unavailable`). The
+ * gave the model (`assignSourceArtifacts`): when its page is one of the
+ * document's and has none or several, every claim that cites it is inconclusive
+ * (`source_artifact_unavailable`). A page before the first or past the last
+ * does not exist, so a value that cites it failed (`quote_not_on_page`). The
  * unit of a notation or of a text value describes no amount, so its check does
  * not apply (`not_applicable`). The quotes are checked against the page text,
  * which is today the text of the page's one OCR artifact.
@@ -315,6 +317,8 @@ export function verifyObservations(
   adapter: Pick<ExtractionAdapter, "fields" | "attributes">,
   /** The artifacts the method gave the model. */
   sourceArtifacts: SourceArtifact[],
+  /** The document's page count; null when it is not known. */
+  documentPages: number | null,
 ): ObservationVerification[] {
   // The claims about a value's context, in the order they are checked.
   const context = ["unit", ...adapter.attributes.map(({ id }) => id)];
@@ -324,9 +328,13 @@ export function verifyObservations(
     // A duplicated ID does not identify a single record in the checked result.
     evidence.set(ev.id, evidence.has(ev.id) ? undefined : ev);
   }
-  // Code cannot tell which text such a citation was read from, so it checks
-  // nothing in it.
-  const unavailable = (ev: Located | undefined) => ev?.sourceArtifact === null;
+  // A page of the document that has no single artifact: code cannot tell which
+  // text such a citation was read from, so it checks nothing in it. A page
+  // outside the document does not exist, so its quote is on no page.
+  const unavailable = (ev: Located | undefined) =>
+    ev?.sourceArtifact === null &&
+    ev.page >= 1 &&
+    (documentPages === null || ev.page <= documentPages);
   let issueCount = 0;
 
   return output.observations.map((obs, index) => {

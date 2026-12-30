@@ -60,7 +60,10 @@ interface ObsInput {
   unitReading?: Interpretation["unit"];
 }
 
-/** Verifies against the pages as replay does: the model got every page's OCR text. */
+/**
+ * Verifies against the pages as replay does: the model got every page's OCR
+ * text, and the document ends at the last page given.
+ */
 const verify = (
   output: CandidateOutput,
   pages: Map<number, PageText>,
@@ -72,6 +75,7 @@ const verify = (
     defaultTextMatch,
     adapter,
     ocrArtifacts(pages.values(), "test"),
+    Math.max(0, ...pages.keys()),
   );
 
 const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
@@ -236,30 +240,21 @@ describe("verifyObservations, value", () => {
     expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
   });
 
-  it("records quote_not_on_page for a quote that is not on its page", () => {
-    const [v] = verify(
+  it("records quote_not_on_page for a missing quote, page 0 and a page beyond the document", () => {
+    const cases = [
       obs({ quote: "Commercial buildings: 1,200 tCO2e in Scope 1" }),
-      prose,
-    );
-    expect(v.fields.value).toEqual({
-      status: "failed",
-      issue: "quote_not_on_page",
-    });
-  });
-
-  // The model was given no text of such a page, so code cannot tell what it
-  // read: the value is not checked against anything.
-  it.each([0, -3, 5])(
-    "leaves a value that cites page %i of a one-page document inconclusive, with source_artifact_unavailable",
-    (page) => {
-      const [v] = verify(obs({ page }), prose);
+      obs({ page: 0 }),
+      obs({ page: -3 }),
+      obs({ page: 5 }),
+    ];
+    for (const candidate of cases) {
+      const [v] = verify(candidate, prose);
       expect(v.fields.value).toEqual({
-        status: "inconclusive",
-        issue: "source_artifact_unavailable",
+        status: "failed",
+        issue: "quote_not_on_page",
       });
-      expect(v.status).toBe("inconclusive");
-    },
-  );
+    }
+  });
 
   it.each(["value", "notation"] as const)(
     "records quote_not_on_page for a %s with an empty quote",
@@ -3422,28 +3417,19 @@ describe("a claim follows its citation", () => {
   });
 
   it.each([
-    ["is not on its page", "Scope 1 emissions", 1, UNSURE],
-    ["is on another page than the cited one", "Scope 1 total", 2, UNSURE],
-    // The model was given no text of page 9.
-    [
-      "cites a page the document does not have",
-      "Scope 1 total",
-      9,
-      { status: "inconclusive", issue: "source_artifact_unavailable" },
-    ],
-    ["is empty", "", 1, UNSURE],
-  ])(
-    "leaves a scope whose quote %s inconclusive",
-    (_case, quote, page, outcome) => {
-      const { fields } = outcomes(
-        ["Scope 1 total\nEmissions were 1,200 tCO2e.", "Annex"],
-        { quote: "Emissions were 1,200 tCO2e." },
-        { scope: "Scope 1" },
-        citation(quote, "text", null, page),
-      );
-      expect(fields[0].scope).toEqual(outcome);
-    },
-  );
+    ["is not on its page", "Scope 1 emissions", 1],
+    ["is on another page than the cited one", "Scope 1 total", 2],
+    ["cites a page the document does not have", "Scope 1 total", 9],
+    ["is empty", "", 1],
+  ])("leaves a scope whose quote %s inconclusive", (_case, quote, page) => {
+    const { fields } = outcomes(
+      ["Scope 1 total\nEmissions were 1,200 tCO2e.", "Annex"],
+      { quote: "Emissions were 1,200 tCO2e." },
+      { scope: "Scope 1" },
+      citation(quote, "text", null, page),
+    );
+    expect(fields[0].scope).toEqual(UNSURE);
+  });
 
   const SCOPE_1_TOTAL = inCell("Scope 1 total", "Emissions", "1,200");
   const RESIDENTIAL = inCell("I.1.1 Residential buildings", "Emissions", "500");

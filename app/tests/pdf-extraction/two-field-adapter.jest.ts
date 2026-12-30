@@ -104,6 +104,7 @@ function run(candidates: unknown, pageText: PageTextResult = onPage(PAGE)) {
     defaultTextMatch,
     adapter,
     pageText.sourceArtifacts,
+    pageText.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({

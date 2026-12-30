@@ -241,6 +241,7 @@ describe("saved fixtures", () => {
         defaultTextMatch,
         ghgiAdapter,
         pageText.sourceArtifacts,
+        pageText.documentPages,
       );
       expect(results.map((r) => r.fields.value?.status)).toEqual(
         results.map(() => "verified"),

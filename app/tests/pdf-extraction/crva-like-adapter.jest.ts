@@ -133,6 +133,7 @@ function run(candidates: unknown, pageText: PageTextResult = PAGE_TEXT) {
     defaultTextMatch,
     adapter,
     pageText.sourceArtifacts,
+    pageText.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({

@@ -132,6 +132,7 @@ export function observationVerdict(
     defaultTextMatch,
     evalAdapter,
     page.sourceArtifacts,
+    page.documentPages,
   );
   const result = buildCheckedResult({
     runId: "run-1",

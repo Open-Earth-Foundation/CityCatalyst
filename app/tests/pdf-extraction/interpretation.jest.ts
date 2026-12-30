@@ -78,6 +78,7 @@ function run(
     defaultTextMatch,
     adapter,
     page.sourceArtifacts,
+    page.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
@@ -215,7 +216,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       "were NOT",
       "Scope 1",
     ],
-    ["As emissões residenciais não foram 1200 tCO2e.", "não foram", null],
+    ["As emissÃµes residenciais nÃ£o foram 1200 tCO2e.", "nÃ£o foram", null],
   ])(
     "leaves the negated amount in %j inconclusive",
     (sentence, reasonQuote, scope) => {
@@ -1331,5 +1332,45 @@ describe("the unit reading of a notation", () => {
     expect(
       result.observations[0].verification.fields.value?.sourceArtifact.status,
     ).toBe("verified");
+  });
+
+  // A notation's unit claim is not_applicable, so a printed unit asks for no
+  // reading.
+  it("raises no unit flag for a notation with a printed unit and no unit reading", () => {
+    const quote = "Scope 1 residential buildings: NE tCO2e";
+    const result = run(
+      ghgiAdapter,
+      {
+        fieldId: "ghgi.emissions_cell",
+        valueKind: "notation",
+        printed: {
+          value: "NE",
+          scale: null,
+          unit: "tCO2e",
+          scope: "Scope 1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        claimEvidence: {
+          value: "e1",
+          unit: "e1",
+          scope: "e1",
+          year: null,
+          rowLabel: null,
+          reference: null,
+        },
+        componentOf: null,
+        group: null,
+        interpretation: { ...AFFIRMED_TEXT, unit: null },
+      },
+      quote,
+    );
+    const [o] = result.observations;
+    expect(o.verification.fields.unit?.sourceArtifact).toEqual({
+      status: "not_applicable",
+    });
+    expect(result.issues).toEqual([]);
+    expect(o.verification.status).toBe("verified");
   });
 });

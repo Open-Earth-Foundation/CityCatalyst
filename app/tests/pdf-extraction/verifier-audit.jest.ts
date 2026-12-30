@@ -1540,7 +1540,7 @@ function outcome(c: AuditCase): Outcome {
     ],
     pagesReviewed: [],
   };
-  const { pages, sourceArtifacts } = buildPageText(
+  const { pages, sourceArtifacts, documentPages } = buildPageText(
     [{ page: 1, markdown: c.page }],
     { documentPages: 1, producer: "test" },
   );
@@ -1550,6 +1550,7 @@ function outcome(c: AuditCase): Outcome {
     defaultTextMatch,
     adapter,
     sourceArtifacts,
+    documentPages,
   );
   const [conversion] = convertObservations(
     { output, observationIds: ["obs_1"] },

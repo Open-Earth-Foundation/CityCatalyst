@@ -133,6 +133,7 @@ function check(
     defaultTextMatch,
     adapter,
     sourceArtifacts,
+    pageText.documentPages,
   );
   return buildCheckedResult({
     runId: "run-1",
@@ -383,6 +384,64 @@ describe("provenance in the checked result", () => {
         null,
       ]);
       expect(result.sourceArtifacts).toEqual(page1);
+    });
+  });
+
+  describe("a cited page and the end of the document", () => {
+    // The model named a page that does not exist: its quote is on no page.
+    it("keeps a value that cites a page past the end of the document failed, with quote_not_on_page", () => {
+      const result = check(
+        [amount("1,200")],
+        [textEvidence("ev_1", 2, PAGE)],
+        ocrPages(PAGE),
+      );
+      const [o] = result.observations;
+      const unsure = {
+        sourceArtifact: {
+          status: "inconclusive",
+          issue: "visual_review_required",
+        },
+        originalDocument: NOT_CHECKED,
+      };
+      expect(o.verification.fields).toEqual({
+        value: {
+          sourceArtifact: { status: "failed", issue: "quote_not_on_page" },
+          originalDocument: NOT_CHECKED,
+        },
+        unit: unsure,
+        scope: unsure,
+      });
+      expect(o.verification.status).toBe("failed");
+      expect(result.evidence[0].sourceArtifact).toBeNull();
+      expect(result.issues.map((i) => i.code)).not.toContain(
+        "source_artifact_unavailable",
+      );
+    });
+
+    // The page exists, but the method has no text of it to check against.
+    it("leaves a value that cites a page inside the document with no artifact inconclusive, with source_artifact_unavailable", () => {
+      const twoPages = buildPageText([{ page: 1, markdown: PAGE }], {
+        documentPages: 2,
+        producer: "test-ocr",
+      });
+      const result = check(
+        [amount("1,200")],
+        [textEvidence("ev_1", 2, PAGE)],
+        twoPages,
+      );
+      const [o] = result.observations;
+      expect(o.verification.fields).toEqual({
+        value: UNAVAILABLE,
+        unit: UNAVAILABLE,
+        scope: UNAVAILABLE,
+      });
+      expect(o.verification.status).toBe("inconclusive");
+      expect(result.evidence[0].sourceArtifact).toBeNull();
+      expect(result.issues.map((i) => [i.code, i.field, i.kind])).toEqual([
+        ["source_artifact_unavailable", "value", "processing"],
+        ["source_artifact_unavailable", "unit", "processing"],
+        ["source_artifact_unavailable", "scope", "processing"],
+      ]);
     });
   });
 

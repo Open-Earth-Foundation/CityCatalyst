@@ -80,6 +80,7 @@ function run(
     defaultTextMatch,
     adapter,
     pt.sourceArtifacts,
+    pt.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
@@ -2470,6 +2471,7 @@ describe("pipeline", () => {
         defaultTextMatch,
         ghgiAdapter,
         page.sourceArtifacts,
+        page.documentPages,
       ).map((v) => ({
         ...v,
         fields: { ...v.fields, unit: { status: "inconclusive" as const } },
@@ -2901,11 +2903,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    /**
-     * The sample rows without their row labels: each verifies on page 1. A
-     * row on the wrong page cites page 2, an annex that prints none of them;
-     * the field is searched on both pages.
-     */
+    /** The sample rows without their row labels: each verifies on page 1. */
     const sampleRows = (
       count: number,
       wrongPage: (index: number) => boolean,
@@ -2925,16 +2923,7 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       data.evidence = data.evidence
         .slice(0, count)
         .map((e, index) => (wrongPage(index) ? { ...e, page: 2 } : e));
-      data.pagesReviewed = [{ fieldId: "ghgi.emissions_cell", pages: [1, 2] }];
-      const withAnnex = withOcrArtifacts({
-        ...pageText,
-        pages: new Map([
-          ...pageText.pages,
-          [2, { page: 2, text: "Annex", tables: [] }],
-        ]),
-        documentPages: 2,
-      });
-      return run(saved, withAnnex);
+      return run(saved);
     };
 
     it("asks for processing when every observation cites the wrong page", () => {

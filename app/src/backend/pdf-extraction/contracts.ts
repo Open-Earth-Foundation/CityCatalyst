@@ -15,7 +15,8 @@ type CoreIssueCode =
   | "unsupported_unit"
   | "visual_review_required"
   | "interpretation_flagged"
-  | "interpretation_unsupported";
+  | "interpretation_unsupported"
+  | "invalid_component";
 /** A check of an adapter prefixes its codes: "ghgi.scope_unresolved". */
 export type IssueCode = CoreIssueCode | `${string}.${string}`;
 export type JobStatus = "queued" | "running" | "completed" | "failed";
@@ -417,7 +418,8 @@ export interface Issue {
    * Context for whoever resolves the issue: the second reading or, for
    * `human_judgment`, a person. Interpretation issues carry the model's
    * reading; group issues carry `check`, the index and the field or field group
-   * it concerns (see `checkGroups` in pipeline.ts).
+   * it concerns (see `checkGroups` in pipeline.ts); `invalid_component` carries
+   * `check` and the `componentOf` index (see `checkComponents`).
    */
   detail?: Record<
     string,

@@ -222,6 +222,37 @@ function checkGroups(
 }
 
 /**
+ * Checks that each `componentOf` is the position of another observation. An
+ * index that is negative, at or past the end, or the observation's own position
+ * says nothing about which total the value belongs to, and an adapter check
+ * that follows it skips its arithmetic without a word. Each issue names the
+ * observation and no claim: its value and context are still on the page.
+ * `detail.check` is "out_of_range" or "own_position". Two observations that
+ * point at each other are not looked for.
+ */
+function checkComponents(
+  candidates: CandidateOutput["observations"],
+  observationIds: string[],
+): IssueDraft[] {
+  return candidates.flatMap(({ componentOf }, index) => {
+    if (componentOf === null) return [];
+    const inRange = componentOf >= 0 && componentOf < candidates.length;
+    if (inRange && componentOf !== index) return [];
+    return [
+      {
+        id: "",
+        code: "invalid_component" as const,
+        observationId: observationIds[index],
+        detail: {
+          check: inRange ? "own_position" : "out_of_range",
+          componentOf,
+        },
+      },
+    ];
+  });
+}
+
+/**
  * Who resolves an issue. `issues` are all the issues of the result.
  * 1. `excluded` for every issue of an observation whose reading the field
  *    does not accept (see `rejectsReading`), unless code found that reading
@@ -328,13 +359,14 @@ export function buildCheckedResult(input: {
     };
   });
 
-  const checkIssues = input.adapter.checks.flatMap((check) =>
-    check(observations),
-  );
+  const checkIssues = [
+    ...checkComponents(candidates, parsed.observationIds),
+    ...input.adapter.checks.flatMap((check) => check(observations)),
+  ];
   // A check issue never leaves its observation verified. When it names a field,
   // that field is inconclusive unless the verifier already failed it: a check
-  // never improves a status. A check issue without a field (a total mismatch)
-  // leaves the fields, which are still on the page.
+  // never improves a status. A check issue without a field (a total mismatch, a
+  // broken `componentOf`) leaves the fields, which are still on the page.
   for (const issue of checkIssues) {
     const o = observations.find((x) => x.observationId === issue.observationId);
     if (!o) continue;

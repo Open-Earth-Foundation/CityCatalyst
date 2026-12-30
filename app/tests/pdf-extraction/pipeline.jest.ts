@@ -3189,3 +3189,77 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
     });
   });
 });
+
+describe("componentOf", () => {
+  const observationCount = sampleResponse.envelope.data.observations.length;
+  /** The recorded response with `componentOf` set by position; the rest stays as recorded. */
+  const withComponentOf = (componentOf: Record<number, number>) => {
+    const saved = clone(sampleResponse);
+    for (const [index, total] of Object.entries(componentOf))
+      saved.envelope.data.observations[Number(index)].componentOf = total;
+    return run(saved);
+  };
+  const invalid = (result: ReturnType<typeof run>) =>
+    result.issues.filter((issue) => issue.code === "invalid_component");
+  const statuses = (result: ReturnType<typeof run>) =>
+    result.observations.map((o) => o.verification.status);
+  const baseline = run(sampleResponse);
+
+  it("starts from a recorded response whose second observation is verified", () => {
+    expect(observationCount).toBeGreaterThanOrEqual(3);
+    expect(statuses(baseline)[1]).toBe("verified");
+    expect(invalid(baseline)).toEqual([]);
+  });
+
+  it("reports an index past the end and keeps the other observations", () => {
+    const result = withComponentOf({ 1: observationCount });
+    expect(invalid(result)).toEqual([
+      expect.objectContaining({
+        code: "invalid_component",
+        kind: "processing",
+        observationId: "obs_2",
+        detail: { check: "out_of_range", componentOf: observationCount },
+      }),
+    ]);
+    expect(invalid(result)[0].field).toBeUndefined();
+    const [, second] = result.observations;
+    expect(second.verification.status).toBe("inconclusive");
+    expect(second.verification.fields.value?.status).toBe("verified");
+    expect(statuses(result).filter((_, index) => index !== 1)).toEqual(
+      statuses(baseline).filter((_, index) => index !== 1),
+    );
+  });
+
+  it("reports a negative index", () => {
+    expect(invalid(withComponentOf({ 1: -1 }))[0].detail).toEqual({
+      check: "out_of_range",
+      componentOf: -1,
+    });
+  });
+
+  it("reports an observation that points at itself", () => {
+    expect(invalid(withComponentOf({ 1: 1 }))).toEqual([
+      expect.objectContaining({
+        observationId: "obs_2",
+        detail: { check: "own_position", componentOf: 1 },
+      }),
+    ]);
+  });
+
+  it("raises no total mismatch for a broken reference", () => {
+    for (const total of [observationCount, 1]) {
+      const { issues } = withComponentOf({ 1: total });
+      expect(issues.map((issue) => issue.code)).not.toContain(
+        "ghgi.total_mismatch",
+      );
+    }
+  });
+
+  it("leaves a reference to another observation alone", () => {
+    expect(invalid(withComponentOf({ 1: 0 }))).toEqual([]);
+  });
+
+  it("does not flag two observations that point at each other", () => {
+    expect(invalid(withComponentOf({ 0: 1, 1: 0 }))).toEqual([]);
+  });
+});

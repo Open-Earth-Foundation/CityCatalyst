@@ -40,7 +40,8 @@ export type FailureCode =
 
 export const extractionRequestSchema = z.object({
   contractVersion: z.literal(CONTRACT_VERSION),
-  requestingModule: z.string().min(1),
+  // The submission table keeps it in a VARCHAR(255).
+  requestingModule: z.string().min(1).max(255),
   ingestItemId: z.string().optional(),
   idempotencyKey: z.uuid(),
   // The caller names the document version. The extractor obtains download

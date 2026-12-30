@@ -9,9 +9,9 @@ export const CONTRACT_VERSION = "1";
  * says who resolves it. `not_checked`: the check did not run (the check of a
  * claim against the original document when the model read OCR, until a second
  * reading exists). `not_applicable`: the check does not apply (the unit of a
- * notation or of a text value). An observation is neither: its status is the
- * worst `sourceArtifact` outcome of its claims, `not_applicable` left out, and
- * a `sourceArtifact` outcome is never `not_checked`.
+ * notation or of a text value). An observation is neither: its status is
+ * derived on read from its claims (`ObservationStatus`), and a
+ * `sourceArtifact` outcome is never `not_checked`.
  */
 export type FieldStatus =
   "verified" | "inconclusive" | "failed" | "not_checked" | "not_applicable";
@@ -512,7 +512,11 @@ export type IssueDraft = Omit<Issue, "kind">;
  */
 export type Acceptance = "accepted" | "rejected" | "undetermined";
 
-export interface CheckedObservation {
+/**
+ * One observation as stored: what the run decided about it, fixed by the rule
+ * versions. Its status is derived on read (`ObservationView`).
+ */
+export interface StoredObservation {
   /** "obs_<n>", n from 1, by position in candidates. */
   observationId: string;
   fieldId: string;
@@ -544,13 +548,24 @@ export interface CheckedObservation {
   /** Whether the field accepts the reading (see `acceptanceOf`). */
   acceptance: Acceptance;
   verification: {
-    /** The worst `sourceArtifact` outcome of its claims, `not_applicable` left out. */
-    status: FieldStatus;
     /** By claim: `value`, `unit` and each attribute. */
     fields: Partial<Record<string, ClaimOutcome>>;
     ruleVersion: string;
   };
 }
+
+/**
+ * The status of an observation, derived on read from what is stored and never
+ * stored itself (`observationStatus` in result-view.ts). `failed`: a claim
+ * failed. Else `inconclusive`: a claim is inconclusive or not checked, an
+ * issue names the observation, or no claim's check applies. Else `verified`.
+ * Each claim counts by its `sourceArtifact` outcome; one that is
+ * `not_applicable` counts for nothing.
+ */
+export type ObservationStatus = Extract<
+  FieldStatus,
+  "verified" | "inconclusive" | "failed"
+>;
 
 /**
  * What the method reports it searched for a field, within the requested
@@ -581,30 +596,37 @@ export interface FieldCoverage {
   pagesReported: number[];
 }
 
-export interface CheckedResult {
+/**
+ * One evidence item as stored. `sourceArtifact`: the artifact it was read
+ * from; null when its page has none or several (`assignSourceArtifacts` in
+ * provenance.ts).
+ */
+export interface StoredEvidence extends z.infer<
+  typeof candidateEvidenceSchema
+> {
+  documentId: string;
+  version: number;
+  sourceArtifact: string | null;
+}
+
+/**
+ * A run's result as stored: the outcomes its rules decided when it ran, which
+ * the rule versions fix, and what the model returned. It holds nothing that
+ * can be derived from the rest: `toResultView` in result-view.ts derives that
+ * on read, so no two fields can contradict each other.
+ */
+export interface StoredResult {
   contractVersion: "1";
   runId: string;
   source: SourceRef;
   adapter: { id: string; version: string };
-  observations: CheckedObservation[];
   /** The artifacts the method gave the model, each once. */
   sourceArtifacts: SourceArtifact[];
-  /**
-   * `sourceArtifact`: the artifact it was read from; null when its page has
-   * none or several (`assignSourceArtifacts` in provenance.ts).
-   */
-  evidence: Array<
-    CandidateOutput["evidence"][number] & {
-      documentId: string;
-      version: number;
-      sourceArtifact: string | null;
-    }
-  >;
+  observations: StoredObservation[];
+  evidence: StoredEvidence[];
   coverage: {
     requestedScope: string;
     documentPages: number | null;
-    modelReportedReviewed: number;
-    pagesWithVerifiedEvidence: number;
     /**
      * One entry per adapter field: what was searched, apart from what was
      * found and from verification.
@@ -612,13 +634,67 @@ export interface CheckedResult {
     fields: FieldCoverage[];
   };
   issues: Issue[];
-  /** The worst observation status; `inconclusive` when there is no observation, never `verified`. */
-  qualityStatus: FieldStatus;
   lineage: {
     rawOutputRef: string;
     verificationRef: string;
     conversionRef: string;
   };
+}
+
+/**
+ * The observations counted by status and by acceptance; derived on read. An
+ * empty result is all zeros: its coverage and issues explain it.
+ */
+export interface Summary {
+  observations: number;
+  verified: number;
+  inconclusive: number;
+  failed: number;
+  accepted: number;
+  rejected: number;
+  undetermined: number;
+}
+
+/** An observation as read: the stored one with its status. */
+export interface ObservationView extends Omit<
+  StoredObservation,
+  "verification"
+> {
+  verification: StoredObservation["verification"] & {
+    status: ObservationStatus;
+  };
+}
+
+/** The coverage of a field as read: what was searched, and what was found. */
+export interface FieldCoverageView extends FieldCoverage {
+  extraction: ExtractionState;
+}
+
+/**
+ * A result as the API returns it: the stored result and what `toResultView`
+ * derives from it, never stored.
+ */
+export interface ResultView extends Omit<
+  StoredResult,
+  "observations" | "coverage"
+> {
+  observations: ObservationView[];
+  coverage: Omit<StoredResult["coverage"], "fields"> & {
+    /** The pages of the document that the method reports it searched for any field, each once. */
+    modelReportedReviewed: number;
+    /** The pages cited by a value whose check against its artifact verified, each once. */
+    pagesWithVerifiedEvidence: number;
+    fields: FieldCoverageView[];
+  };
+  summary: Summary;
+  /** Whether an issue needs a person's judgment (`human_judgment`). */
+  reviewRequired: boolean;
+  /**
+   * Whether more processing is due: a `processing` issue, or a field whose
+   * coverage is not `complete`, since another search may find more. An empty
+   * result whose fields were all searched in full needs none.
+   */
+  processingRequired: boolean;
 }
 
 export interface UsageRecord {
@@ -639,27 +715,40 @@ export interface AcceptedResponse {
   }>;
 }
 
+/**
+ * What `runStatusFrom` in result-view.ts needs of a run the host stores. The
+ * host maps its job record to it.
+ */
+export interface RunRecord {
+  runId: string;
+  source: SourceRef;
+  adapter: { id: string; version: string };
+  status: JobStatus;
+  queuedAt: Date;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  errorCode: FailureCode | null;
+  errorMessage: string | null;
+  usage: UsageRecord | null;
+}
+
+/**
+ * A run as the API reports it. `reviewRequired`, `processingRequired`,
+ * `summary` and `coverage` come from the view of its stored result, and are
+ * null until it has one.
+ */
 export interface RunStatus {
   runId: string;
   source: SourceRef;
   adapter: { id: string; version: string };
   status: JobStatus;
+  /** `extraction-result:<runId>` once the run completed. */
   resultRef: string | null;
-  /** Whether an issue needs a person's judgment (`human_judgment`). */
   reviewRequired: boolean | null;
-  /**
-   * Whether more processing is due: a `processing` issue, or a field whose
-   * coverage is not `complete`, since another search may find more. An empty
-   * result whose fields were all searched in full needs none.
-   */
   processingRequired: boolean | null;
-  counts: {
-    candidates: number;
-    verified: number;
-    inconclusive: number;
-    failed: number;
-  } | null;
-  coverage: CheckedResult["coverage"] | null;
+  summary: Summary | null;
+  coverage: ResultView["coverage"] | null;
+  /** Only for a failed run. */
   failure: { code: FailureCode; message: string } | null;
   timings: {
     queuedAt: string;
@@ -686,7 +775,7 @@ export interface ExtractionAdapter<Ctx = unknown> {
   fields: readonly AdapterField[];
   /** The context each observation prints next to its value and unit. */
   attributes: readonly AdapterAttribute[];
-  checks: Array<(observations: CheckedObservation[]) => IssueDraft[]>;
+  checks: Array<(observations: StoredObservation[]) => IssueDraft[]>;
 }
 
 /** "<stage>:<jobId>:<attempt>" */

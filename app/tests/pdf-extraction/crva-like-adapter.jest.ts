@@ -4,6 +4,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import {
@@ -136,21 +137,23 @@ function run(candidates: unknown, pageText: PageTextResult = PAGE_TEXT) {
     pageText.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
-  return buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter,
-    parsed,
-    verification,
-    conversion,
-    pageText,
-    sourceArtifacts: pageText.sourceArtifacts,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  return toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter,
+      parsed,
+      verification,
+      conversion,
+      pageText,
+      sourceArtifacts: pageText.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
 }
 
 const INCONCLUSIVE = {
@@ -193,7 +196,7 @@ describe("the CRVA-like test adapter", () => {
       ["A2.1b[0].description", "verified"],
     ]);
     expect(result.issues).toEqual([]);
-    expect(result.qualityStatus).toBe("verified");
+    expect(result.summary).toMatchObject({ observations: 5, verified: 5 });
   });
 
   it("rebuilds each water body with its own name and description", () => {
@@ -254,7 +257,7 @@ describe("the CRVA-like test adapter", () => {
         statuses: { name: "verified", description: "failed" },
       }),
     ]);
-    expect(result.qualityStatus).toBe("failed");
+    expect(result.summary).toMatchObject({ observations: 5, failed: 1 });
   });
 
   it("leaves only the description that cites the other body's sentence inconclusive", () => {

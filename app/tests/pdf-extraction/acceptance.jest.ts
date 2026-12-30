@@ -20,6 +20,7 @@ import {
   issueKind,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -464,7 +465,7 @@ describe("acceptance in the checked result", () => {
 
   /** The observation's status and acceptance, and the kind of each issue. */
   function sentence(...args: Parameters<typeof checked>) {
-    const result = checked(...args);
+    const result = toResultView(checked(...args));
     const [observation] = result.observations;
     return {
       status: observation.verification.status,

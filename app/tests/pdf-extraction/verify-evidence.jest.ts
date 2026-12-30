@@ -15,8 +15,8 @@ import {
   buildCheckedResult,
   convertObservations,
   parseCandidates,
-  summarize,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -3301,17 +3301,19 @@ const checked = (output: CandidateOutput, markdown: string[]) => {
   );
   const parsed = parseCandidates(ghgiAdapter, output);
   const verification = verify(parsed.output, pageText.pages);
-  const result = buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter: ghgiAdapter,
-    parsed,
-    verification,
-    conversion: convertObservations(parsed, verification, ghgiAdapter),
-    pageText,
-    sourceArtifacts: pageText.sourceArtifacts,
-    lineage: { rawOutputRef: "", verificationRef: "", conversionRef: "" },
-  });
+  const result = toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter: ghgiAdapter,
+      parsed,
+      verification,
+      conversion: convertObservations(parsed, verification, ghgiAdapter),
+      pageText,
+      sourceArtifacts: pageText.sourceArtifacts,
+      lineage: { rawOutputRef: "", verificationRef: "", conversionRef: "" },
+    }),
+  );
   return {
     // The check against the OCR text each claim was read from.
     fields: result.observations.map((o) =>
@@ -3325,7 +3327,7 @@ const checked = (output: CandidateOutput, markdown: string[]) => {
     status: result.observations.map((o) => o.verification.status),
     stored: result.observations.map((o) => o.normalized?.value ?? null),
     issues: result.issues,
-    processingRequired: summarize(result).processingRequired,
+    processingRequired: result.processingRequired,
   };
 };
 

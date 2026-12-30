@@ -5,14 +5,15 @@ import {
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
 import { checkInterpretation } from "@/backend/pdf-extraction/interpretation";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
 import type {
   CandidateOutput,
-  CheckedResult,
   ExtractionAdapter,
   Interpretation,
+  ResultView,
 } from "@/backend/pdf-extraction/contracts";
 import type {
   PageTextResult,
@@ -47,7 +48,7 @@ function run(
   page: PageTextResult = onPage(quote),
   kind: "text" | "table" = "text",
   columnHeader = "Scope 1 (tCO2e)",
-): CheckedResult {
+): ResultView {
   const candidates: CandidateOutput = {
     observations: [
       {
@@ -81,21 +82,23 @@ function run(
     page.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
-  return buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter,
-    parsed,
-    verification,
-    conversion,
-    pageText: page,
-    sourceArtifacts: page.sourceArtifacts,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  return toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter,
+      parsed,
+      verification,
+      conversion,
+      pageText: page,
+      sourceArtifacts: page.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
 }
 
 /** A GHGI amount cited from prose; the quote is the whole sentence. */
@@ -105,7 +108,7 @@ function ghgiProse(
   interpretation: Interpretation,
   scope: string | null = "Scope 1",
   valueEvidence = "e1",
-): CheckedResult {
+): ResultView {
   return run(
     ghgiAdapter,
     {
@@ -141,9 +144,9 @@ const NO_READINGS = { scope: null, year: null };
 const ABSOLUTE_SENTENCE = "Residential Scope 1 emissions were 1200 tCO2e.";
 
 /** The issues the model's reading raises, without what the page cannot prove. */
-const flagged = (result: CheckedResult) =>
+const flagged = (result: ResultView) =>
   result.issues.filter((i) => i.code.startsWith("interpretation_"));
-const interpretationIssues = (result: CheckedResult) =>
+const interpretationIssues = (result: ResultView) =>
   flagged(result).map((i) => [i.code, i.field]);
 
 describe("the model's interpretation of a GHGI amount in prose", () => {
@@ -1137,7 +1140,7 @@ describe("the unit reading and the printed unit", () => {
 });
 
 /** The notation NE with no unit, cited from prose. */
-const ghgiNotation = (interpretation: Interpretation): CheckedResult =>
+const ghgiNotation = (interpretation: Interpretation): ResultView =>
   run(
     ghgiAdapter,
     {
@@ -1168,7 +1171,7 @@ const ghgiNotation = (interpretation: Interpretation): CheckedResult =>
   );
 
 describe("the sign of an amount", () => {
-  const signFlags = (result: CheckedResult) =>
+  const signFlags = (result: ResultView) =>
     result.issues.filter((i) => i.detail?.check === "sign");
 
   it.each<[string, Interpretation["sign"], boolean]>([
@@ -1246,7 +1249,7 @@ describe("the sign of an amount", () => {
 });
 
 describe("the number reading", () => {
-  const numberFlags = (result: CheckedResult) =>
+  const numberFlags = (result: ResultView) =>
     result.issues.filter((i) => i.detail?.check === "number");
 
   it.each([null, "1300", "1,200"])(

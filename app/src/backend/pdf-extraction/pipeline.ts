@@ -1,4 +1,4 @@
-// Composes the checked result from the candidates, their verification and the
+// Composes the stored result from the candidates, their verification and the
 // unit conversion. Pure functions: no I/O, and nothing here logs PDF content.
 import { acceptanceOf } from "./acceptance";
 import {
@@ -7,17 +7,15 @@ import {
   type ClaimOutcome,
   ExtractionStageError,
   type CandidateOutput,
-  type CheckedObservation,
-  type CheckedResult,
   type ExtractionAdapter,
   fieldById,
   type FieldOutcome,
-  type FieldStatus,
   type IssueDraft,
   type IssueKind,
-  type RunStatus,
   type SourceArtifact,
   type SourceRef,
+  type StoredObservation,
+  type StoredResult,
   toSourceRef,
 } from "./contracts";
 import { fieldCoverage } from "./coverage";
@@ -30,6 +28,7 @@ import {
 } from "./normalize";
 import type { PageTextResult } from "./page-text";
 import { assignSourceArtifacts, originalDocumentOutcome } from "./provenance";
+import { observationStatus } from "./result-view";
 import type { ObservationVerification } from "./verify-evidence";
 import { VERIFY_RULE_VERSION } from "./verify-evidence";
 
@@ -41,21 +40,10 @@ export interface ParsedStage {
 
 export interface ConversionRecord {
   observationId: string;
-  parsed: CheckedObservation["parsed"];
-  normalized: CheckedObservation["normalized"];
+  parsed: StoredObservation["parsed"];
+  normalized: StoredObservation["normalized"];
   issues: IssueDraft[];
 }
-
-// Observation statuses are the worst of their claims' checks against the
-// artifact, which are never `not_checked`; a claim whose check does not apply
-// never makes one worse.
-const SEVERITY: Record<FieldStatus, number> = {
-  not_applicable: -1,
-  verified: 0,
-  not_checked: 1,
-  inconclusive: 1,
-  failed: 2,
-};
 
 export function parseCandidates(
   adapter: ExtractionAdapter,
@@ -234,9 +222,10 @@ function checkGroups(
  * index that is negative, at or past the end, or the observation's own position
  * says nothing about which total the value belongs to, and an adapter check
  * that follows it skips its arithmetic without a word. Each issue names the
- * observation and no claim: its value and context are still on the page.
- * `detail.check` is "out_of_range" or "own_position". Two observations that
- * point at each other are not looked for.
+ * observation and no claim: its value and context are still on the page, and
+ * the observation is inconclusive (`observationStatus`). `detail.check` is
+ * "out_of_range" or "own_position". Two observations that point at each other
+ * are not looked for.
  */
 function checkComponents(
   candidates: CandidateOutput["observations"],
@@ -280,13 +269,17 @@ function checkComponents(
  */
 export function issueKind(
   issue: IssueDraft,
-  observation: CheckedObservation | undefined,
+  observation: StoredObservation | undefined,
 ): IssueKind {
   if (issue.code === "unsupported_unit" && observation?.printed.unit != null)
     return "human_judgment";
   return observation?.acceptance === "rejected" ? "excluded" : "processing";
 }
 
+/**
+ * The result to store: every outcome its rules decide, and nothing derived
+ * from them (see `toResultView`).
+ */
 export function buildCheckedResult(input: {
   runId: string;
   source: SourceRef;
@@ -297,8 +290,8 @@ export function buildCheckedResult(input: {
   pageText: PageTextResult;
   /** The artifacts the method gave the model, as `verifyObservations` had them. */
   sourceArtifacts: SourceArtifact[];
-  lineage: CheckedResult["lineage"];
-}): CheckedResult {
+  lineage: StoredResult["lineage"];
+}): StoredResult {
   const { parsed, verification, conversion } = input;
   const { observations: candidates, evidence } = parsed.output;
 
@@ -316,7 +309,7 @@ export function buildCheckedResult(input: {
   }
   /** A claim's check against its artifact, and so against the document. */
   const claimOutcome = (
-    claimEvidence: CheckedObservation["claimEvidence"],
+    claimEvidence: StoredObservation["claimEvidence"],
     claim: string,
     check: FieldOutcome,
   ): ClaimOutcome => ({
@@ -334,41 +327,39 @@ export function buildCheckedResult(input: {
   );
   /** Whether the field accepts the observation, given `issues` of the result. */
   const acceptanceFor = (
-    o: Omit<CheckedObservation, "acceptance">,
+    o: Omit<StoredObservation, "acceptance">,
     issues: readonly IssueDraft[],
-  ) =>
-    acceptanceOf({
-      status: o.verification.status,
+  ) => {
+    const own = issues.filter((i) => i.observationId === o.observationId);
+    return acceptanceOf({
+      status: observationStatus(o, own),
       interpretation: o.interpretation,
       field: fieldById(input.adapter.fields, o.fieldId),
       valueKind: o.notation === null ? "value" : "notation",
       attributes: input.adapter.attributes,
       printed: o.printed,
-      issues: issues.filter((i) => i.observationId === o.observationId),
+      issues: own,
     });
-  const observations: CheckedObservation[] = candidates.map((c, index) => {
+  };
+  const observations: StoredObservation[] = candidates.map((c, index) => {
     const v = verification[index];
     const conv = conversion[index];
     const observationId = parsed.observationIds[index];
     const fields = { ...v.fields };
-    let status = v.status;
     // A value the adapter cannot place is inconclusive, like a claim
     // the page cannot prove; a value that already failed stays failed.
-    if (groupIssues.some((issue) => issue.observationId === observationId)) {
-      if (fields.value?.status === "verified")
-        fields.value = {
-          status: "inconclusive",
-          issue: "visual_review_required",
-        };
-      if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
-    }
-    // A conversion issue is about the unit, and never leaves the observation
-    // verified.
-    for (const issue of conv.issues) {
+    if (
+      groupIssues.some((issue) => issue.observationId === observationId) &&
+      fields.value?.status === "verified"
+    )
+      fields.value = {
+        status: "inconclusive",
+        issue: "visual_review_required",
+      };
+    // A conversion issue is about the unit.
+    for (const issue of conv.issues)
       fields.unit = { status: "inconclusive", issue: issue.code };
-      if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
-    }
-    const observation: Omit<CheckedObservation, "acceptance"> = {
+    const observation: Omit<StoredObservation, "acceptance"> = {
       observationId,
       fieldId: c.fieldId,
       printed: c.printed,
@@ -380,7 +371,6 @@ export function buildCheckedResult(input: {
       normalized: conv.normalized,
       interpretation: c.interpretation,
       verification: {
-        status,
         fields: Object.fromEntries(
           Object.entries(fields).flatMap(([claim, check]) =>
             check ? [[claim, claimOutcome(c.claimEvidence, claim, check)]] : [],
@@ -405,29 +395,23 @@ export function buildCheckedResult(input: {
     ...checkComponents(candidates, parsed.observationIds),
     ...input.adapter.checks.flatMap((check) => check(observations)),
   ];
-  // A check issue never leaves its observation verified. When it names a field,
-  // that field is inconclusive unless the verifier already failed it: a check
-  // never improves a status. A check issue without a field (a total mismatch, a
-  // broken `componentOf`) leaves the fields, which are still on the page.
+  // A check issue never leaves its observation verified (`observationStatus`).
+  // When it names a field, that field is inconclusive unless the verifier
+  // already failed it: a check never improves a claim. A check issue without a
+  // field (a total mismatch, a broken `componentOf`) leaves the fields, which
+  // are still on the page.
   for (const issue of checkIssues) {
     const o = observations.find((x) => x.observationId === issue.observationId);
-    if (!o) continue;
-    const { verification } = o;
-    if (issue.field) {
-      const current = verification.fields[issue.field]?.sourceArtifact;
-      if (!current || SEVERITY[current.status] <= SEVERITY.inconclusive) {
-        verification.fields[issue.field] = claimOutcome(
-          o.claimEvidence,
-          issue.field,
-          { status: "inconclusive", issue: issue.code },
-        );
-      }
-    }
-    if (SEVERITY[verification.status] < SEVERITY.inconclusive)
-      verification.status = "inconclusive";
+    if (!o || !issue.field) continue;
+    const { fields } = o.verification;
+    if (fields[issue.field]?.sourceArtifact.status !== "failed")
+      fields[issue.field] = claimOutcome(o.claimEvidence, issue.field, {
+        status: "inconclusive",
+        issue: issue.code,
+      });
   }
   // Acceptance and the kind depend on all the issues of an observation and its
-  // final status, so they are decided last.
+  // final claims, so they are decided last.
   const byId = new Map(observations.map((o) => [o.observationId, o]));
   const drafts = [
     ...verification.flatMap((v) => v.issues),
@@ -442,39 +426,16 @@ export function buildCheckedResult(input: {
     kind: issueKind(issue, byId.get(issue.observationId ?? "")),
   }));
 
-  const verifiedPages = new Set<number>();
-  const evidenceById = new Map(evidence.map((e) => [e.id, e]));
-  for (const o of observations) {
-    const evidenceId = o.claimEvidence.value;
-    if (
-      o.verification.fields.value?.sourceArtifact.status === "verified" &&
-      evidenceId
-    ) {
-      const e = evidenceById.get(evidenceId);
-      if (e) verifiedPages.add(e.page);
-    }
-  }
-
   const documentPages = input.pageText.documentPages;
   const reviewed = parsed.output.pagesReviewed;
-
-  // An empty result checked nothing, so it is never "verified"; the coverage
-  // of its fields says whether anything is left to search.
-  const qualityStatus = observations.reduce<FieldStatus>(
-    (worst, o) =>
-      SEVERITY[o.verification.status] > SEVERITY[worst]
-        ? o.verification.status
-        : worst,
-    observations.length === 0 ? "inconclusive" : "verified",
-  );
 
   return {
     contractVersion: "1",
     runId: input.runId,
     source: toSourceRef(input.source),
     adapter: { id: input.adapter.id, version: input.adapter.version },
-    observations,
     sourceArtifacts,
+    observations,
     evidence: located.map((e) => ({
       ...e,
       documentId: input.source.documentId,
@@ -483,8 +444,6 @@ export function buildCheckedResult(input: {
     coverage: {
       requestedScope: "full_document",
       documentPages,
-      modelReportedReviewed: new Set(reviewed.flatMap((r) => r.pages)).size,
-      pagesWithVerifiedEvidence: verifiedPages.size,
       // What the model reports it searched, whatever it found there.
       fields: input.adapter.fields.map((f) => {
         const entries = reviewed.filter((r) => r.fieldId === f.id);
@@ -497,38 +456,6 @@ export function buildCheckedResult(input: {
       }),
     },
     issues,
-    qualityStatus,
     lineage: input.lineage,
-  };
-}
-
-export function summarize(result: CheckedResult): {
-  counts: NonNullable<RunStatus["counts"]>;
-  reviewRequired: boolean;
-  processingRequired: boolean;
-} {
-  const counts = {
-    candidates: result.observations.length,
-    verified: 0,
-    inconclusive: 0,
-    failed: 0,
-  };
-  for (const o of result.observations) {
-    const s = o.verification.status;
-    if (s === "verified") counts.verified += 1;
-    else if (s === "inconclusive") counts.inconclusive += 1;
-    else counts.failed += 1;
-  }
-  return {
-    counts,
-    // A person is asked only for what a person has to judge.
-    reviewRequired: result.issues.some((i) => i.kind === "human_judgment"),
-    // More processing (another search, a second reading) is due for a
-    // `processing` issue and for a field not searched in full, which raises
-    // no issue. An empty result needs none when every field was searched in
-    // full: its coverage explains it.
-    processingRequired:
-      result.issues.some((i) => i.kind === "processing") ||
-      result.coverage.fields.some((f) => f.coverage !== "complete"),
   };
 }

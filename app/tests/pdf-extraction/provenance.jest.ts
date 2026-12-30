@@ -15,12 +15,12 @@ import {
   buildCheckedResult,
   convertObservations,
   parseCandidates,
-  summarize,
 } from "@/backend/pdf-extraction/pipeline";
 import {
   assignSourceArtifacts,
   originalDocumentOutcome,
 } from "@/backend/pdf-extraction/provenance";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -135,21 +135,23 @@ function check(
     sourceArtifacts,
     pageText.documentPages,
   );
-  return buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter,
-    parsed,
-    verification,
-    conversion: convertObservations(parsed, verification, adapter),
-    pageText,
-    sourceArtifacts,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  return toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter,
+      parsed,
+      verification,
+      conversion: convertObservations(parsed, verification, adapter),
+      pageText,
+      sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
 }
 
 const NOT_CHECKED = { status: "not_checked" };
@@ -264,12 +266,11 @@ describe("provenance in the checked result", () => {
     });
     // `not_checked` is no failure: the observation keeps its first check.
     expect(o.verification.status).toBe("verified");
-    expect(result.qualityStatus).toBe("verified");
-    expect(summarize(result).counts.verified).toBe(1);
+    expect(result.summary).toMatchObject({ observations: 1, verified: 1 });
     expect(result.evidence.map((e) => e.sourceArtifact)).toEqual(["p1-ocr"]);
     expect(result.sourceArtifacts).toEqual(pageText.sourceArtifacts);
     expect(result.issues).toEqual([]);
-    expect(summarize(result).processingRequired).toBe(false);
+    expect(result.processingRequired).toBe(false);
   });
 
   it.each(["native_text", "page_image"] as const)(
@@ -322,7 +323,7 @@ describe("provenance in the checked result", () => {
           ["source_artifact_unavailable", "unit", "processing"],
           ["source_artifact_unavailable", "scope", "processing"],
         ]);
-        expect(summarize(result).processingRequired).toBe(true);
+        expect(result.processingRequired).toBe(true);
       },
     );
 

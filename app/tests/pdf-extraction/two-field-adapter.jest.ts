@@ -4,6 +4,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import {
@@ -107,21 +108,23 @@ function run(candidates: unknown, pageText: PageTextResult = onPage(PAGE)) {
     pageText.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
-  return buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter,
-    parsed,
-    verification,
-    conversion,
-    pageText,
-    sourceArtifacts: pageText.sourceArtifacts,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  return toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter,
+      parsed,
+      verification,
+      conversion,
+      pageText,
+      sourceArtifacts: pageText.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
 }
 
 const population = (printed?: { unit?: string | null; year?: string | null }) =>
@@ -197,11 +200,21 @@ describe("the two-field test adapter", () => {
     expect(hazard.parsed).toBeNull();
     expect(hazard.normalized).toBeNull();
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", coverage: "complete", pagesReported: [1] },
-      { fieldId: "hazard", coverage: "complete", pagesReported: [1] },
+      {
+        fieldId: "population",
+        coverage: "complete",
+        pagesReported: [1],
+        extraction: "found",
+      },
+      {
+        fieldId: "hazard",
+        coverage: "complete",
+        pagesReported: [1],
+        extraction: "found",
+      },
     ]);
     expect(result.issues).toEqual([]);
-    expect(result.qualityStatus).toBe("verified");
+    expect(result.summary).toMatchObject({ observations: 2, verified: 2 });
   });
 
   it("verifies the unit claim residents of the unconverted population (R50)", () => {
@@ -283,8 +296,18 @@ describe("coverage per field", () => {
       longDocument,
     );
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", coverage: "unknown", pagesReported: [] },
-      { fieldId: "hazard", coverage: "partial", pagesReported: [17] },
+      {
+        fieldId: "population",
+        coverage: "unknown",
+        pagesReported: [],
+        extraction: "undetermined",
+      },
+      {
+        fieldId: "hazard",
+        coverage: "partial",
+        pagesReported: [17],
+        extraction: "not_found_in_scope",
+      },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(1);
   });
@@ -302,8 +325,18 @@ describe("coverage per field", () => {
       longDocument,
     );
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", coverage: "unknown", pagesReported: [] },
-      { fieldId: "hazard", coverage: "partial", pagesReported: [1, 2, 17] },
+      {
+        fieldId: "population",
+        coverage: "unknown",
+        pagesReported: [],
+        extraction: "found",
+      },
+      {
+        fieldId: "hazard",
+        coverage: "partial",
+        pagesReported: [1, 2, 17],
+        extraction: "not_found_in_scope",
+      },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(3);
   });

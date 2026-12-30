@@ -12,6 +12,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -134,21 +135,23 @@ export function observationVerdict(
     page.sourceArtifacts,
     page.documentPages,
   );
-  const result = buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter: evalAdapter,
-    parsed,
-    verification,
-    conversion: convertObservations(parsed, verification, evalAdapter),
-    pageText: page,
-    sourceArtifacts: page.sourceArtifacts,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  const result = toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter: evalAdapter,
+      parsed,
+      verification,
+      conversion: convertObservations(parsed, verification, evalAdapter),
+      pageText: page,
+      sourceArtifacts: page.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
   const [o] = result.observations;
   if (o.verification.status !== "verified") return "not_verified";
   const value = o.normalized?.value ?? o.parsed?.value;

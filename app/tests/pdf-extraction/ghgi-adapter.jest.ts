@@ -32,6 +32,11 @@ function obs(
     year?: string | null;
     reference?: string | null;
     notation?: string;
+    /** The model's reading of the printed number; without it the figure has no rounding step. */
+    number?: string;
+    multiplier?: number;
+    /** The model's unit reading; defaults to tonnes. */
+    unit?: string;
   } = {},
 ): CheckedObservation {
   const scope = opts.scope === undefined ? "Scope 1" : opts.scope;
@@ -50,12 +55,17 @@ function obs(
     componentOf: opts.componentOf ?? null,
     group: null,
     notation: opts.notation ?? null,
-    parsed: null,
+    parsed:
+      opts.number === undefined
+        ? null
+        : { value: normalized ?? "0", unit: opts.unit ?? "t_CO2e" },
     normalized: normalized
       ? { value: normalized, unit: "t_CO2e", rule: "identity" }
       : null,
     interpretation: {
       ...(opts.notation ? AFFIRMED_TEXT : AFFIRMED_AMOUNT),
+      number: opts.number ?? null,
+      multiplier: opts.multiplier ?? null,
       readings: {
         scope:
           opts.scopeReading === undefined
@@ -84,10 +94,91 @@ describe("checkComparableTotals", () => {
           reportedTotal: "100",
           componentSum: "95",
           difference: "5",
+          allowance: "0",
           componentIds: "obs_2,obs_3,obs_4",
         },
       }),
     ]);
+  });
+
+  describe("rounding of the printed figures", () => {
+    const kt = (n: number, tonnes: string, number: string, componentOf = 0) =>
+      obs(n, tonnes, { number, unit: "kt_CO2e", componentOf });
+
+    it("stays silent when rounding explains the gap", () => {
+      // Merton 2021: the total prints 692 kt, its ten components add up to 692.3.
+      expect(
+        checkComparableTotals([
+          obs(1, "692000", { number: "692", unit: "kt_CO2e" }),
+          kt(2, "70000", "70"),
+          kt(3, "232000", "232"),
+          kt(4, "98000", "98"),
+          kt(5, "81000", "81"),
+          kt(6, "23000", "23"),
+          kt(7, "166000", "166"),
+          kt(8, "300", "0.3"),
+          kt(9, "-200", "0.2"),
+          kt(10, "22000", "22"),
+          kt(11, "200", "0.2"),
+        ]),
+      ).toEqual([]);
+    });
+
+    it("flags a gap larger than the rounding", () => {
+      const issues = checkComparableTotals([
+        obs(1, "692000", { number: "692", unit: "kt_CO2e" }),
+        kt(2, "462600", "462.6"),
+        kt(3, "230500", "230.5"),
+      ]);
+      expect(issues).toEqual([
+        expect.objectContaining({
+          code: "ghgi.total_mismatch",
+          observationId: "obs_1",
+          detail: {
+            reportedTotal: "692000",
+            componentSum: "693100",
+            difference: "-1100",
+            allowance: "600",
+            componentIds: "obs_2,obs_3",
+          },
+        }),
+      ]);
+    });
+
+    it("counts the scale in the step of a figure", () => {
+      // "1.2 million" is rounded to 100,000.
+      expect(
+        checkComparableTotals([
+          obs(1, "1200000", { number: "1.2", multiplier: 1000000 }),
+          obs(2, "700000", { number: "700000", componentOf: 0 }),
+          obs(3, "540000", { number: "540000", componentOf: 0 }),
+        ]),
+      ).toEqual([]);
+    });
+
+    it("flags a small gap between figures with decimals", () => {
+      const [issue] = checkComparableTotals([
+        obs(1, "100", { number: "100.0" }),
+        obs(2, "60", { number: "60.0", componentOf: 0 }),
+        obs(3, "41", { number: "41.0", componentOf: 0 }),
+      ]);
+      expect(issue.detail).toMatchObject({
+        difference: "-1",
+        allowance: "0.15",
+      });
+    });
+
+    it("gives no allowance to a figure without a reading of its number", () => {
+      const [issue] = checkComparableTotals([
+        obs(1, "100", { number: "100.0" }),
+        obs(2, "60", { number: "60.0", componentOf: 0 }),
+        obs(3, "41", { componentOf: 0 }),
+      ]);
+      expect(issue.detail).toMatchObject({
+        difference: "-1",
+        allowance: "0.1",
+      });
+    });
   });
 
   it("stays silent when components add up", () => {
@@ -160,6 +251,7 @@ describe("checkComparableTotals", () => {
           reportedTotal: "50",
           componentSum: "45",
           difference: "5",
+          allowance: "0",
           componentIds: "obs_4",
         },
       }),

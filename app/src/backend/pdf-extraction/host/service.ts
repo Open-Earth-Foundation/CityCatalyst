@@ -20,21 +20,31 @@ import type { IngestDocumentRecord } from "@/backend/ingest/document-pool";
 import { SequelizeIngestDocumentPool } from "@/backend/ingest/IngestDocumentPoolService";
 import { SequelizeIngestStore } from "@/backend/ingest/IngestStoreService";
 import type { AppSession } from "@/lib/auth";
+import type { PdfExtractionJob } from "@/models/PdfExtractionJob";
 import { logger } from "@/modules/shared";
 import {
   type AcceptedResponse,
+  type ArtifactStore,
   type ExtractionAdapter,
   type ExtractionRequest,
+  ExtractionStageError,
   extractionRequestSchema,
+  type ResultView,
+  type RunRecord,
+  type RunStatus,
+  type StoredResult,
   toSourceRef,
 } from "../contracts";
 import { NORMALIZE_RULE_VERSION } from "../normalize";
 import { loadAdapterPrompt } from "../registry";
+import { runStatusFrom, toResultView } from "../result-view";
 import { VERIFY_RULE_VERSION } from "../verify-evidence";
 import { registry } from "./citycatalyst";
 import { assertPdfExtractorEnabled } from "./flag";
+import { createS3ArtifactStore } from "./s3-artifact-store";
 import {
   createSubmissionWithJobs,
+  findJob,
   fingerprintRequest,
   type NewJob,
   scopeKeyForDocument,
@@ -231,4 +241,149 @@ export async function submitExtraction(
       status: job.status,
     })),
   };
+}
+
+/** A run that does not exist, or whose document does not. */
+const runNotFound = () =>
+  createHttpError(404, "Run not found", { code: "run_not_found" });
+
+/** Withdrawn: by its catalog row, or by the stamp on the document row. */
+function isWithdrawn(document: IngestDocumentRecord): boolean {
+  return document.availability === "withdrawn" || !!document.withdrawnAt;
+}
+
+/**
+ * The job of a run the session may read, checked on every call so that
+ * access lost after the submission denies the read: the flag (404), a session
+ * (401, before the run is loaded), the run (404 `run_not_found`), access to
+ * its document as `assertCanAccessIngestDocument` decides, then a withdrawn
+ * document (403 `document_unavailable`). A superseded document keeps its
+ * identity, so its runs stay readable.
+ */
+async function readableJob(
+  runId: string,
+  session: AppSession | null,
+): Promise<PdfExtractionJob> {
+  assertPdfExtractorEnabled();
+  if (!session?.user) {
+    throw new createHttpError.Unauthorized("Authentication required");
+  }
+  const job = await findJob(runId);
+  if (!job) throw runNotFound();
+  // The job's foreign key keeps its document from being deleted. Without the
+  // document there is no access to check, so nobody reads the run.
+  const document = await new SequelizeIngestDocumentPool().get(job.documentId);
+  if (!document) throw runNotFound();
+  await assertCanAccessIngestDocument(session, document);
+  if (isWithdrawn(document)) {
+    throw createHttpError(403, "The run's document was withdrawn", {
+      code: "document_unavailable",
+    });
+  }
+  return job;
+}
+
+/**
+ * A 503 `result_unavailable`, logged with the run ID and the key only, never
+ * the object's content. http-errors marks a 5xx error as not exposed, which
+ * errorHandler would answer with a 500, so this one is exposed to reach the
+ * caller as a 503 with its code.
+ */
+function resultUnavailable(job: PdfExtractionJob) {
+  logger.error(
+    { runId: job.id, key: job.resultKey ?? null },
+    "PDF extraction result unavailable",
+  );
+  return createHttpError(503, "The run's result is unavailable", {
+    code: "result_unavailable",
+    expose: true,
+  });
+}
+
+/**
+ * The stored result of a completed run, read with the key and SHA-256 its
+ * row records, never with a key built from the caller's run ID. The S3 store
+ * is created only here, so a call that reads no result works without S3.
+ */
+async function readStoredResult(
+  job: PdfExtractionJob,
+  deps?: { store: ArtifactStore },
+): Promise<StoredResult> {
+  if (!job.resultKey || !job.resultSha256) throw resultUnavailable(job);
+  const store = deps?.store ?? createS3ArtifactStore();
+  try {
+    return (await store.getJson(
+      job.resultKey,
+      job.resultSha256,
+    )) as StoredResult;
+  } catch (error) {
+    if (
+      error instanceof ExtractionStageError &&
+      error.code === "result_unavailable"
+    ) {
+      throw resultUnavailable(job);
+    }
+    throw error;
+  }
+}
+
+function runRecordOf(job: PdfExtractionJob): RunRecord {
+  return {
+    runId: job.id,
+    source: { documentId: job.documentId, version: job.documentVersion },
+    adapter: { id: job.adapterId, version: job.adapterVersion },
+    status: job.status,
+    queuedAt: job.queuedAt,
+    startedAt: job.startedAt ?? null,
+    completedAt: job.completedAt ?? null,
+    errorCode: job.errorCode ?? null,
+    errorMessage: job.errorMessage ?? null,
+    usage: job.usage ?? null,
+  };
+}
+
+/**
+ * The status of a run, with its timings and usage. Only a completed run's
+ * stored result is read, for what it implies (`summary`, `reviewRequired`,
+ * `processingRequired`, `coverage`); a purged run reports its status with
+ * those null. Errors: those of `readableJob`, and 503 `result_unavailable`
+ * when the stored result cannot be read as recorded.
+ */
+export async function getRun(
+  runId: string,
+  session: AppSession | null,
+  deps?: { store: ArtifactStore },
+): Promise<RunStatus> {
+  const job = await readableJob(runId, session);
+  const stored =
+    job.status === "completed" && !job.contentPurgedAt
+      ? await readStoredResult(job, deps)
+      : null;
+  return runStatusFrom(runRecordOf(job), stored);
+}
+
+/**
+ * The checked result of a completed run as the API returns it: the stored
+ * result with what it implies. Errors: those of `readableJob`; 409
+ * `run_not_completed` before the run completed (a failed run never does), 410
+ * `result_purged` once its content was purged, 503 `result_unavailable` when
+ * the stored result cannot be read as recorded.
+ */
+export async function getRunResult(
+  runId: string,
+  session: AppSession | null,
+  deps?: { store: ArtifactStore },
+): Promise<ResultView> {
+  const job = await readableJob(runId, session);
+  if (job.status !== "completed") {
+    throw createHttpError(409, "The run has not completed", {
+      code: "run_not_completed",
+    });
+  }
+  if (job.contentPurgedAt) {
+    throw createHttpError(410, "The run's result was purged", {
+      code: "result_purged",
+    });
+  }
+  return toResultView(await readStoredResult(job, deps));
 }

@@ -37,6 +37,7 @@ import {
 import { toResultView } from "@/backend/pdf-extraction/result-view";
 import type { AppSession } from "@/lib/auth";
 import { db } from "@/models";
+import type { IngestDocument } from "@/models/IngestDocument";
 import type { PdfExtractionJob } from "@/models/PdfExtractionJob";
 import { FeatureFlags, getServerFeatureFlags, logger } from "@/modules/shared";
 import { Roles } from "@/util/types";
@@ -412,6 +413,30 @@ describe("getRun and getRunResult", () => {
     for (const thrown of errors) {
       expect(thrown).toMatchObject({ status: 503, code: "result_unavailable" });
     }
+  });
+
+  // Callers poll the status until a run ends, and a PDF may be 20 MB: the
+  // access and availability checks must not pull its bytes from Postgres.
+  it("checks the run's document on both calls without loading the PDF's bytes", async () => {
+    const job = await completedRun();
+    const load = jest.spyOn(db.models.IngestDocument, "findByPk");
+
+    await getRun(job.id, session, { store });
+    await getRunResult(job.id, session, { store });
+
+    const rows = await Promise.all(
+      load.mock.results.map(
+        (result) => result.value as Promise<IngestDocument | null>,
+      ),
+    );
+    expect(rows.map((row) => row?.id)).toEqual([documentId, documentId]);
+    for (const row of rows) {
+      expect(row!.get("data")).toBeUndefined();
+    }
+    // The row has bytes: a full read returns them.
+    load.mockRestore();
+    const full = await db.models.IngestDocument.findByPk(documentId);
+    expect(full!.data?.length).toBeGreaterThan(0);
   });
 
   it("denies another user's run on both calls as assertCanAccessIngestDocument does, before reading the store", async () => {

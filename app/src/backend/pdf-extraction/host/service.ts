@@ -271,8 +271,11 @@ async function readableJob(
   const job = await findJob(runId);
   if (!job) throw runNotFound();
   // The job's foreign key keeps its document from being deleted. Without the
-  // document there is no access to check, so nobody reads the run.
-  const document = await new SequelizeIngestDocumentPool().get(job.documentId);
+  // document there is no access to check, so nobody reads the run. The checks
+  // need the scope and availability only, so the PDF's bytes stay unread.
+  const document = await new SequelizeIngestDocumentPool().getMetadata(
+    job.documentId,
+  );
   if (!document) throw runNotFound();
   await assertCanAccessIngestDocument(session, document);
   if (isWithdrawn(document)) {

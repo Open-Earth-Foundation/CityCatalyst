@@ -30,6 +30,12 @@ export enum FeatureFlags {
    * it on the dev deployment only.
    */
   HIAP_BR_DEMO = "HIAP_BR_DEMO",
+  /**
+   * Serves the PDF extraction API (`/api/v1/pdf-extraction/runs`). Off, every
+   * extraction route answers 404. Keep it off in production until stored
+   * results are purged with their withdrawn document (CC-1413 PR 3).
+   */
+  PDF_EXTRACTOR_SERVICE = "PDF_EXTRACTOR_SERVICE",
 }
 
 const QA_FLAGS_STORAGE_KEY = "qa_feature_flags";

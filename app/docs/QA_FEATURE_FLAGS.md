@@ -209,6 +209,7 @@ Result:       ❌ FALSE (localStorage wins)
 | `ANALYTICS_ENABLED` | Analytics tracking | ON |
 | `CCRA_MODULE` | Climate Change Risk Assessment | OFF |
 | `CONCEPT_NOTE_BUILDER` | Concept Note Builder pages; also requires `CA_SERVICE_INTEGRATION` | OFF |
+| `PDF_EXTRACTOR_SERVICE` | PDF extraction API (`/api/v1/pdf-extraction/runs`); 404 when off | OFF |
 
 ## Code Implementation Examples
 

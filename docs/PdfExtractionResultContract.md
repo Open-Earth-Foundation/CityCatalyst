@@ -190,6 +190,16 @@ The model's reading of the value. Model-sourced. Code checks that `reasonQuote` 
 - `multiplier` says what the scale printed with a number multiplies it by, in any language ("million", "millones" and "milhões" are `1000000`): a power of ten from 10 to 10^12, which the output schema enforces. The scale itself is a printed text, `printed.scale` (`{ "value": "5", "scale": "millones" }`). Code checks that the citation prints the scale as a whole token, in the value's quote or, for a table cell, in the cited column header, and multiplies the number exactly (`parsed.value` and `normalized.value` are 5000000). A scale in a caption is confirmed when the value cites, as text, the passage from the caption to the value; code then checks that the passage prints the number, not which row it is in. A scale that the citation does not print (`interpretation_unsupported`, check `scale_not_in_quote`), a scale without a multiplier or a multiplier without a scale (`interpretation_flagged`) leaves the value inconclusive, for a second reading. A misplaced scale does not stop an observation whose statement or kind of amount the field rejects from being `excluded`. Accepted until the second reading (PR 3): when the model reports no scale, the value is taken as printed, so "Población: 5 millones." verifies 5 and 1.25 under the header "Scope 1 tCO2e (thousands)" verifies 1.25 t; the second, independent reading is what catches a scale the model left out. Accepted too: like a unit, a scale may belong to another amount of the same quote, so "5 distritos y 3 millones" with the value 5 and the scale "millones" verifies 5000000. And a scale can be counted twice: 1,200 under "Emissions (thousand tonnes CO2e)", with the scale "thousand" and the unit read as `kt_CO2e`, is stored 1000 times too large.
 - Whether a second reading agreed is recorded per claim in `assessment`, not here (see [Assessment](#4-assessment)).
 
+#### The requested year
+
+A GHGI request names one inventory year in `context.reportingYear`. No code selects that year in PR 1:
+
+- The core returns every reported value with the year the page prints for it. A table with the columns 2020 and 2022 gives the values of both years.
+- The reading `reporting` means that the printed year is the period the value itself covers. It does not mean the year the request asks for: a 2020 value in a request for 2022 is read `reporting` and its year is `verified`.
+- `context.reportingYear` is validated by the adapter's schema and reaches neither the prompt nor a check.
+- The GHGI adapter will select the requested year as a model reading, once the live method sends the context to the prompt (PR 3). The regression case with a table of several years moves there with it. Code will not compare the printed year with the requested one: "FY22" and "2021/22" need reading.
+- Until then nobody may treat a result as filtered by year. The total check does not mix years: it skips a total whose components print another year.
+
 ### Acceptance
 
 Set by the adapter from the field's rules (for example, which `statement` and `quantity` values it accepts):

@@ -16,7 +16,10 @@ import {
 } from "@/backend/pdf-extraction/host/citycatalyst";
 import { savedResponseName } from "@/backend/pdf-extraction/methods/replay";
 import type { SavedResponse } from "@/backend/pdf-extraction/methods/replay";
-import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
+import {
+  buildPageText,
+  type PageTextResult,
+} from "@/backend/pdf-extraction/page-text";
 import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type {
   CandidateOutput,
@@ -3261,5 +3264,103 @@ describe("componentOf", () => {
 
   it("does not flag two observations that point at each other", () => {
     expect(invalid(withComponentOf({ 0: 1, 1: 0 }))).toEqual([]);
+  });
+});
+
+describe("a table with several years", () => {
+  // The request asks for one inventory year (`context.reportingYear`), but no
+  // code selects it yet: the model reading that does is planned for PR 3. Until
+  // then every year of the table comes back, each value with its own year.
+  const page = buildPageText(
+    [
+      {
+        page: 1,
+        markdown: [
+          "| Expanded GHG Emissions Summary Table | | | |",
+          "| --- | --- | --- | --- |",
+          "| Category (mt CO2e) | 2008 | 2020 | 2022 |",
+          "| Commercial | 825,000 | 817,000 | 895,000 |",
+          "| Total (mtCO2e) | 6,098,900 | 5,003,200 | 5,674,100 |",
+        ].join("\n"),
+      },
+    ],
+    { documentPages: 1, producer: "test" },
+  );
+  const total = (id: string, value: string, year: string) => ({
+    observation: {
+      fieldId: "ghgi.emissions_cell",
+      valueKind: "value" as const,
+      printed: {
+        value,
+        scale: null,
+        unit: null,
+        scope: null,
+        year,
+        rowLabel: "Total (mtCO2e)",
+        reference: null,
+      },
+      claimEvidence: {
+        value: id,
+        unit: null,
+        scope: null,
+        year: id,
+        rowLabel: id,
+        reference: null,
+      },
+      componentOf: null,
+      group: null,
+      interpretation: {
+        ...AFFIRMED_AMOUNT_IN_YEAR,
+        number: numberReading(value),
+        unit: null,
+        readings: { scope: null, year: "reporting" },
+      },
+    },
+    evidence: {
+      id,
+      page: 1,
+      printedPageLabel: null,
+      kind: "table" as const,
+      quote: value,
+      locator: { rowLabel: "Total (mtCO2e)", columnHeader: year },
+    },
+  });
+  const rows = [
+    total("e1", "5,003,200", "2020"),
+    total("e2", "5,674,100", "2022"),
+  ];
+  const result = run(
+    {
+      ...sampleResponse,
+      envelope: {
+        data: {
+          observations: rows.map((row) => row.observation),
+          evidence: rows.map((row) => row.evidence),
+          pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
+        },
+      },
+    },
+    page,
+  );
+
+  it("returns the value of each year with its own year confirmed", () => {
+    expect(
+      result.observations.map((o) => [
+        o.printed.year,
+        o.verification.fields.value?.status,
+        o.verification.fields.year?.status,
+      ]),
+    ).toEqual([
+      ["2020", "verified", "verified"],
+      ["2022", "verified", "verified"],
+    ]);
+  });
+
+  it("neither excludes the other year nor raises an issue about the year", () => {
+    expect(result.issues.map((issue) => issue.kind)).not.toContain("excluded");
+    expect(result.issues.map((issue) => issue.field)).not.toContain("year");
+    expect(result.issues.map((issue) => issue.code)).not.toContain(
+      "ghgi.total_mismatch",
+    );
   });
 });

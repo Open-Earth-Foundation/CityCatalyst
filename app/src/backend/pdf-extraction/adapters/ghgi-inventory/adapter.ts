@@ -40,6 +40,10 @@ const FIELDS: readonly AdapterField[] = [
 // The prompt says what each option means.
 const ATTRIBUTES: readonly AdapterAttribute[] = [
   { id: "scope", options: SCOPE_OPTIONS, accepted: SINGLE_SCOPES },
+  // `reporting`: the printed year is the period the value itself covers. It is
+  // not the year the request asks for (`reportingYear`), which nothing selects
+  // yet: a table of several years returns the values of every year (see "The
+  // requested year" in docs/PdfExtractionResultContract.md).
   { id: "year", options: ["reporting", "other"], accepted: ["reporting"] },
   { id: "rowLabel" },
   { id: "reference" },

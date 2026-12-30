@@ -177,7 +177,8 @@ only digits, punctuation, whitespace and markup, by these rules:
   row or above (`locateCells`). Code compares texts and does not decide which
   rows are headers: a header in the second row, a title row and a label in the
   second column work. A part left `null` stands for the first cell of the row or
-  the top cell of the column. No such cell: the value is `failed` (`quote_not_on_page`), like a text quote that is
+  the top cell of the column, and an empty part has to equal that cell. A header
+  or a row label cited as an item of its own takes a `null` locator. No such cell: the value is `failed` (`quote_not_on_page`), like a text quote that is
   not on the page. More than one: `inconclusive`.
 - A value verifies when its quote, or the cited cell of a table, prints it, both
   normalized and with every dash character read as a hyphen-minus. Code has no

@@ -3293,7 +3293,7 @@ describe("a table with several years", () => {
       printed: {
         value,
         scale: null,
-        unit: null,
+        unit: "mt CO2e",
         scope: null,
         year,
         rowLabel: "Total (mtCO2e)",
@@ -3301,18 +3301,18 @@ describe("a table with several years", () => {
       },
       claimEvidence: {
         value: id,
-        unit: null,
+        unit: "unit",
         scope: null,
         year: id,
         rowLabel: id,
         reference: null,
       },
-      componentOf: null,
+      componentOf: null as number | null,
       group: null,
       interpretation: {
         ...AFFIRMED_AMOUNT_IN_YEAR,
         number: numberReading(value),
-        unit: null,
+        unit: "t_CO2e",
         readings: { scope: null, year: "reporting" },
       },
     },
@@ -3325,9 +3325,16 @@ describe("a table with several years", () => {
       locator: { rowLabel: "Total (mtCO2e)", columnHeader: year },
     },
   });
+  // A 2020 value that the model ties to the 2022 total: the total check has to
+  // skip it, since its year is not the total's.
+  const otherYear = total("e3", "817,000", "2020");
+  otherYear.observation.printed.rowLabel = "Commercial";
+  otherYear.observation.componentOf = 1;
+  otherYear.evidence.locator = { rowLabel: "Commercial", columnHeader: "2020" };
   const rows = [
     total("e1", "5,003,200", "2020"),
     total("e2", "5,674,100", "2022"),
+    otherYear,
   ];
   const result = run(
     {
@@ -3335,7 +3342,18 @@ describe("a table with several years", () => {
       envelope: {
         data: {
           observations: rows.map((row) => row.observation),
-          evidence: rows.map((row) => row.evidence),
+          // The unit is printed once, in the corner cell over the row labels.
+          evidence: [
+            ...rows.map((row) => row.evidence),
+            {
+              id: "unit",
+              page: 1,
+              printedPageLabel: null,
+              kind: "table" as const,
+              quote: "Category (mt CO2e)",
+              locator: null,
+            },
+          ],
           pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [1] }],
         },
       },
@@ -3353,12 +3371,23 @@ describe("a table with several years", () => {
     ).toEqual([
       ["2020", "verified", "verified"],
       ["2022", "verified", "verified"],
+      ["2020", "verified", "verified"],
     ]);
   });
 
   it("neither excludes the other year nor raises an issue about the year", () => {
     expect(result.issues.map((issue) => issue.kind)).not.toContain("excluded");
     expect(result.issues.map((issue) => issue.field)).not.toContain("year");
+  });
+
+  it("does not add a value of another year to a total", () => {
+    // 817,000 is far from the total: summed, it would be a mismatch.
+    expect(result.observations.map((o) => o.normalized?.value)).toEqual([
+      "5003200",
+      "5674100",
+      "817000",
+    ]);
+    expect(result.observations[2].componentOf).toBe(1);
     expect(result.issues.map((issue) => issue.code)).not.toContain(
       "ghgi.total_mismatch",
     );

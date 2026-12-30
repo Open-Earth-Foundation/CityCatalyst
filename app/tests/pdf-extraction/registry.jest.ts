@@ -192,6 +192,21 @@ describe("adapter registration", () => {
     );
   });
 
+  it("tells the model which locator the item of a header or of a row label takes", () => {
+    const provenance = readFileSync(
+      path.join(
+        process.cwd(),
+        "src/backend/pdf-extraction/prompts/provenance.md",
+      ),
+      "utf8",
+    );
+    // With the locator of the value, such an item is not found: the header is
+    // not in the value's row, and the claim it carries stays inconclusive.
+    expect(provenance).toContain(
+      "An item that quotes a header cell or a row label itself has a `null` locator",
+    );
+  });
+
   it("hashes the prompt resources", () => {
     expect(loadAdapterPrompt(ghgiAdapter).resourceHashes["prompt.md"]).toMatch(
       /^[0-9a-f]{64}$/,

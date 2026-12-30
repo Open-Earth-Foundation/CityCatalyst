@@ -3863,6 +3863,84 @@ describe("table citation by row and column texts", () => {
     });
   });
 
+  it("confirms a unit and a year in the merged upper header, cited as an item of its own", () => {
+    const header = {
+      id: "ev_2",
+      page: 1,
+      printedPageLabel: null,
+      kind: "table" as const,
+      quote: "2022 (MT CO2e)",
+      locator: null,
+    };
+    const [v] = verify(
+      cited("4,528.14", "Incineration and Open Burning", "Scope 3", {
+        unit: "MT CO2e",
+        unitReading: "t_CO2e",
+        year: "2022",
+        claimEvidence: { value: "ev_1", unit: "ev_2", year: "ev_2" },
+        extraEvidence: [header],
+      }),
+      pageOf(STACKED),
+    );
+    expect(v.fields.unit).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+    expect(v.fields.year).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("leaves such a header item unfound when it carries the locator of the value", () => {
+    const header = {
+      id: "ev_2",
+      page: 1,
+      printedPageLabel: null,
+      kind: "table" as const,
+      quote: "Scope 3",
+      locator: {
+        rowLabel: "Incineration and Open Burning",
+        columnHeader: "Scope 3",
+      },
+    };
+    const [v] = verify(
+      cited("4,528.14", "Incineration and Open Burning", "Scope 3", {
+        scope: "Scope 3",
+        claimEvidence: { value: "ev_1", scope: "ev_2" },
+        extraEvidence: [header],
+      }),
+      pageOf(STACKED),
+    );
+    expect(v.fields.scope).toEqual(SEVERAL);
+    const [found] = verify(
+      cited("4,528.14", "Incineration and Open Burning", "Scope 3", {
+        scope: "Scope 3",
+        claimEvidence: { value: "ev_1", scope: "ev_2" },
+        extraEvidence: [{ ...header, locator: null }],
+      }),
+      pageOf(STACKED),
+    );
+    expect(found.fields.scope).toEqual(VERIFIED);
+  });
+
+  it("is inconclusive when another row prints the label as data and the same amount", () => {
+    // Accepted: "Transport" is the sector of one row and the sub-sector of the
+    // other, and both print 100. Code does not decide which cell is the label.
+    const table = [
+      "| Sector | Sub-sector | Scope 1 (tCO2e) |",
+      "| --- | --- | --- |",
+      "| Transport | Road | 100 |",
+      "| Waste | Transport | 100 |",
+    ].join("\n");
+    expect(
+      valueOf(cited("100", "Transport", "Scope 1 (tCO2e)"), table),
+    ).toEqual(SEVERAL);
+    expect(valueOf(cited("100", "Road", "Scope 1 (tCO2e)"), table)).toEqual(
+      VERIFIED,
+    );
+  });
+
   it("confirms a row label in the second column", () => {
     const [v] = verify(
       cited("2,575,758", "Commercial buildings", "2020 GHG Emissions (tCO2e)", {

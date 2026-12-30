@@ -1,8 +1,9 @@
 import * as z from "zod/v4";
 
 export const ghgiContextSchema = z.object({
-  // The inventory year the caller wants. Validated here only: it reaches neither
-  // the prompt nor a check until the live method selects it (PR 3).
+  // The inventory year the caller wants. No code applies this schema yet, and the
+  // year reaches neither the prompt nor a check until the live method selects
+  // it (PR 3).
   reportingYear: z.number().int(),
   inventoryBoundary: z.string().optional(),
 });

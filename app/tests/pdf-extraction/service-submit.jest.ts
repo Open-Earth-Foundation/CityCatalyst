@@ -389,13 +389,38 @@ describe("submitExtraction", () => {
     ).toBe(0);
   });
 
-  it("answers 401 without a session, and saves nothing", async () => {
-    const request = requestFor();
+  // An anonymous caller learns nothing about the body or the document: the
+  // answer is 401 before the service parses or reads anything.
+  it.each([
+    [
+      "a malformed body",
+      () => requestFor(documentId, { requestedCategories: [] }),
+    ],
+    ["an unknown document ID", () => requestFor(randomUUID())],
+    ["a document the user could access", () => requestFor(documentId)],
+  ])(
+    "answers 401 without a session for %s, before reading anything, and saves nothing",
+    async (_case, makeRequest) => {
+      const read = jest.spyOn(SequelizeIngestDocumentPool.prototype, "get");
+      const request = makeRequest();
+      const before = await submissionsInOwnCity();
 
-    const error = await rejectionOf(submitExtraction(request, null));
+      const error = await rejectionOf(submitExtraction(request, null));
 
-    expect(error.status).toBe(401);
-    expect(await submissionsWithKey(request.idempotencyKey)).toBe(0);
+      expect(error.status).toBe(401);
+      expect(read).not.toHaveBeenCalled();
+      expect(await submissionsWithKey(request.idempotencyKey)).toBe(0);
+      expect(await submissionsInOwnCity()).toBe(before);
+    },
+  );
+
+  it("checks the flag before the session", async () => {
+    setExtractorFlag(false);
+    const error = await rejectionOf(
+      submitExtraction(requestFor(), null),
+    ).finally(() => setExtractorFlag(true));
+
+    expect(error.status).toBe(404);
   });
 
   it("answers 404 when the flag is off, and saves nothing", async () => {

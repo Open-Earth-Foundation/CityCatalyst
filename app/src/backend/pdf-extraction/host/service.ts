@@ -140,13 +140,18 @@ function pinnedConfigFor(adapter: ExtractionAdapter): Record<string, unknown> {
  * current statuses; the same key with other inputs is a 409 and queues
  * nothing.
  *
- * No session: the document's access check answers 401.
+ * No session is a 401 right after the flag check, before the body is parsed
+ * or the document is read, so an anonymous caller cannot tell an existing
+ * document from a missing one.
  */
 export async function submitExtraction(
   request: unknown,
   session: AppSession | null,
 ): Promise<AcceptedResponse> {
   assertPdfExtractorEnabled();
+  if (!session?.user) {
+    throw new createHttpError.Unauthorized("Authentication required");
+  }
   const parsed = parseRequest(request);
   const document = await new SequelizeIngestDocumentPool().get(
     parsed.source.documentId,
@@ -193,7 +198,7 @@ export async function submitExtraction(
     inputFingerprint,
     request: parsed,
     traceId: randomUUID(),
-    createdByUserId: session?.user?.id ?? null,
+    createdByUserId: session.user.id,
     jobs,
   });
   if (

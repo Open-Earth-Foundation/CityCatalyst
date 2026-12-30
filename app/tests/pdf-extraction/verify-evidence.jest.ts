@@ -3687,3 +3687,192 @@ describe("accepted results of the claim rule", () => {
     expect(stored).toEqual([null]);
   });
 });
+
+describe("table citation by row and column texts", () => {
+  // The shapes that real OCR gave for stacked headers, a title row and a row
+  // label in the second column (Philadelphia, Seattle and Toronto reports).
+  const STACKED = [
+    "| Source | 2022 (MT CO2e) | | | |",
+    "| --- | --- | --- | --- | --- |",
+    "| | Scope 1 | Scope 2 | Scope 3 | Total |",
+    "| Railways | 185,427.05 | | 46,301.99 | |",
+    "| Incineration and Open Burning | | | 4,528.14 | |",
+  ].join("\n");
+  const TITLE_ROW = [
+    "| Expanded GHG Emissions Summary Table | | | |",
+    "| --- | --- | --- | --- |",
+    "| Category (mt CO2e) | 2008 | 2020 | 2022 |",
+    "| Commercial | 825,000 | 817,000 | 895,000 |",
+    "| Heating Oil | 8,000 | 1,000 | 1,000 |",
+    "| Residential | 607,000 | 530,000 | 546,000 |",
+    "| Heating Oil | 109,000 | 61,000 | 48,000 |",
+  ].join("\n");
+  const LABEL_IN_SECOND_COLUMN = [
+    "| Sector | Emission sources | 1990 GHG Emissions (tCO2e) | 2020 GHG Emissions (tCO2e) |",
+    "| --- | --- | --- | --- |",
+    "| Stationary energy | Residential buildings | 5,134,821 | 4,546,707 |",
+    "| | Commercial buildings | 5,632,007 | 2,575,758 |",
+  ].join("\n");
+
+  const pageOf = (markdown: string) =>
+    buildPageText([{ page: 1, markdown }], {
+      documentPages: 1,
+      producer: "test",
+    }).pages;
+  const cited = (
+    quote: string,
+    rowLabel: string | null,
+    columnHeader: string | null,
+    more: ObsInput = {},
+  ) =>
+    obs({
+      value: quote,
+      unit: null,
+      scope: null,
+      page: 1,
+      kind: "table",
+      quote,
+      locator: { rowLabel, columnHeader },
+      ...more,
+    });
+  const valueOf = (output: CandidateOutput, markdown: string) =>
+    verify(output, pageOf(markdown))[0].fields.value;
+
+  const VERIFIED = { status: "verified", method: "exact_cell" };
+  const NOT_THERE = { status: "failed", issue: "quote_not_on_page" };
+  const SEVERAL = { status: "inconclusive", issue: "visual_review_required" };
+
+  it("verifies a cell under a header in the second row", () => {
+    expect(
+      valueOf(
+        cited("4,528.14", "Incineration and Open Burning", "Scope 3"),
+        STACKED,
+      ),
+    ).toEqual(VERIFIED);
+  });
+
+  it("fails when the locator names the merged upper header of another column", () => {
+    expect(
+      valueOf(
+        cited("4,528.14", "Incineration and Open Burning", "2022 (MT CO2e)"),
+        STACKED,
+      ),
+    ).toEqual(NOT_THERE);
+  });
+
+  it("tells one amount in two columns apart by the header", () => {
+    expect(valueOf(cited("1,000", "Heating Oil", "2022"), TITLE_ROW)).toEqual(
+      VERIFIED,
+    );
+    expect(valueOf(cited("1,000", "Heating Oil", "2020"), TITLE_ROW)).toEqual(
+      VERIFIED,
+    );
+  });
+
+  it("is inconclusive when the column is not given and the row prints the amount twice", () => {
+    expect(valueOf(cited("1,000", "Heating Oil", null), TITLE_ROW)).toEqual(
+      SEVERAL,
+    );
+  });
+
+  it("tells a repeated row label apart by the quote", () => {
+    expect(valueOf(cited("48,000", "Heating Oil", "2022"), TITLE_ROW)).toEqual(
+      VERIFIED,
+    );
+  });
+
+  it("finds the row label in the second column", () => {
+    expect(
+      valueOf(
+        cited(
+          "2,575,758",
+          "Commercial buildings",
+          "2020 GHG Emissions (tCO2e)",
+        ),
+        LABEL_IN_SECOND_COLUMN,
+      ),
+    ).toEqual(VERIFIED);
+  });
+
+  it("fails for a label that only another row prints", () => {
+    expect(
+      valueOf(
+        cited(
+          "2,575,758",
+          "Residential buildings",
+          "2020 GHG Emissions (tCO2e)",
+        ),
+        LABEL_IN_SECOND_COLUMN,
+      ),
+    ).toEqual(NOT_THERE);
+  });
+
+  it("fails for a header that the column prints only below the value", () => {
+    // "8,000" is the cell under "825,000" in the 2008 column.
+    expect(valueOf(cited("825,000", "Commercial", "8,000"), TITLE_ROW)).toEqual(
+      NOT_THERE,
+    );
+  });
+
+  it("takes an empty locator part as the first cell of the row or the top cell of the column", () => {
+    // As before this rule: an empty part equals only an empty label or header.
+    expect(valueOf(cited("4,528.14", "", "Scope 3"), STACKED)).toEqual(
+      NOT_THERE,
+    );
+    expect(
+      valueOf(cited("4,528.14", "Incineration and Open Burning", " "), STACKED),
+    ).toEqual(VERIFIED);
+    expect(
+      valueOf(
+        cited("2,575,758", "Commercial buildings", ""),
+        LABEL_IN_SECOND_COLUMN,
+      ),
+    ).toEqual(NOT_THERE);
+  });
+
+  it("is inconclusive for the same cell in two tables of the page", () => {
+    expect(
+      valueOf(
+        cited("4,528.14", "Incineration and Open Burning", "Scope 3"),
+        `${STACKED}\n\nText between the tables.\n\n${STACKED}`,
+      ),
+    ).toEqual(SEVERAL);
+  });
+
+  it("confirms a scope in the header that the locator names", () => {
+    const [v] = verify(
+      cited("4,528.14", "Incineration and Open Burning", "Scope 3", {
+        scope: "Scope 3",
+      }),
+      pageOf(STACKED),
+    );
+    expect(v.fields.scope).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("confirms a year in the header that the locator names", () => {
+    const [v] = verify(
+      cited("895,000", "Commercial", "2022", { year: "2022" }),
+      pageOf(TITLE_ROW),
+    );
+    expect(v.fields.year).toEqual({
+      status: "verified",
+      method: "column_header",
+    });
+  });
+
+  it("confirms a row label in the second column", () => {
+    const [v] = verify(
+      cited("2,575,758", "Commercial buildings", "2020 GHG Emissions (tCO2e)", {
+        rowLabel: "Commercial buildings",
+      }),
+      pageOf(LABEL_IN_SECOND_COLUMN),
+    );
+    expect(v.fields.rowLabel).toEqual({
+      status: "verified",
+      method: "row_label",
+    });
+  });
+});

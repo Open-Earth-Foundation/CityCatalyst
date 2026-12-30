@@ -112,7 +112,7 @@ How code checks the `value` claim:
 
 - A text value is confirmed by presence: it occurs in its quote. It may be part of a longer word, or occur more than once. In a table it is looked for in the cited cell in the same way. A value that is not there is `inconclusive`.
 - A notation ("NE") has to be printed as a whole word at least once, in its quote or in the cited cell. Else it is `failed` (`number_not_in_quote`), like a number. An empty notation, or one with a digit in it, is `inconclusive` when its quote is where the model says.
-- One condition comes first, the same for text and for a table: the quote is where the model says. A text quote is on the page. A table quote is a cell of the page's tables, at the row and column that `locator.rowLabel` and `locator.columnHeader` give; the row label is the text in the first column. When no cell matches, the value is `failed` (`quote_not_on_page`), whatever the page prints elsewhere and also when the parser dropped the table. When several match, it is `inconclusive` (`visual_review_required`): two rows with one label are told apart by the quote, unless both print it.
+- One condition comes first, the same for text and for a table: the quote is where the model says. A text quote is on the page. A table quote is a cell of the page's tables whose row prints `locator.rowLabel` in one of its cells and whose column prints `locator.columnHeader` in that row or above it. Code compares texts: it does not decide which rows are headers or which column holds the labels, so a header in the second row under a merged cell, a title row and a row label in the second column all work. A part the locator leaves `null` stands for the first cell of the row or the top cell of the column. The top row and the first column never hold the cell a locator addresses. When no cell matches, the value is `failed` (`quote_not_on_page`), whatever the page prints elsewhere and also when the parser dropped the table. When several match, it is `inconclusive` (`visual_review_required`): two rows with one label are told apart by the quote, unless both print it.
 
 How code checks every other claim, the `unit` and each attribute:
 
@@ -127,6 +127,8 @@ How code checks every other claim, the `unit` and each attribute:
   | a row label      | the row label, when given                            | that label (`row_label`)                                                                            |
   | another cell     | the row label and the column header, each when given | the cell (`exact_cell`), then its row label (`row_label`), then its column header (`column_header`) |
 
+  For another cell, "its row label" and "its column header" are the cells the locator names: any cell of its row, and any cell of its column in that row or above. When the locator names none, they are the first cell of the row and the top cell of the column.
+
   So one evidence item for the value's cell can also support its unit, its scope, its year and its row label. "Residential buildings" verifies on the row "I.1.1 Residential buildings".
 
 - An attribute with `options` also needs a reading the adapter accepts, and a unit the model reads as `unclear` stays `inconclusive`. When the value itself is not `verified`, its other claims stay `inconclusive`.
@@ -136,6 +138,7 @@ Code does not judge whether the model tied a claim to the right value. These wro
 
 - swapped attributes: in "Scope 1 emissions were 1,200 tCO2e and Scope 2 emissions were 800 tCO2e." each amount gets the other's scope;
 - an attribute or a unit of another column or row, cited from there;
+- a locator that names a data cell as the row label or the column header: code checks that the row or the column prints that text, not that it is a label or a header;
 - the unit of the header for a cell that prints another one: "1,200 kg" under "Scope 1 (tCO2e)", read as "tCO2e", stores 1200 t;
 - a unit or a notation cut short at the end of the quote: "tCO2" quoted from "tCO2e", "NE" quoted from "NEW";
 - wrongly paired parts of a group: the name of one river with the description of another. Code checks only that each part has a usable group index and that no item has a part twice.

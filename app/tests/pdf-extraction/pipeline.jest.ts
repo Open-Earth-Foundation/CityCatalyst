@@ -1488,7 +1488,7 @@ describe("checked evidence for a single observation", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("11+4");
+    ).toBe("12+4");
   });
 
   // The model reads the whole printed label as combined, in any language.

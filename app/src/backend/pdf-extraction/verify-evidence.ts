@@ -8,16 +8,17 @@
  *
  * - First of all the value's quote has to be where the model says. A text quote is
  *   on the page when the normalized page text includes it. A table quote is the
- *   cell at the row label and column header the model gives; the row label is the
- *   first column. Else the value failed, whatever the page prints elsewhere.
- *   Several such cells leave it inconclusive.
+ *   cell whose row prints the row label the model gives and whose column prints,
+ *   in that row or above, the column header it gives (`locateCells`). Else the
+ *   value failed, whatever the page prints elsewhere. Several such cells leave it
+ *   inconclusive.
  * - A value verifies when that quote or cell prints it. Code has no rule about how
  *   a number is written, so a part of a longer number verifies too (`printsValue`).
  * - A claim about a value (its unit and each attribute) verifies when the citation
  *   the model gave for it is on its page and prints it as a whole token
  *   (`verifyClaim`). The citation may be another one than the value's, on another
  *   page. In a table it is a header, a row label or a cell, and a cell also stands
- *   for the label of its row and the header of its column (`citedTexts`).
+ *   for the row label and the column header its locator names (`citedTexts`).
  * - A scale has no citation of its own: the value's quote or, for a table cell, the
  *   header of its column has to print it (`scalePrinted`).
  *
@@ -38,7 +39,7 @@ import { checkInterpretation } from "./interpretation";
 import type { PageText } from "./page-text";
 import { occurs, quoteStarts, type TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "11";
+export const VERIFY_RULE_VERSION = "12";
 
 export interface ObservationVerification {
   observationId: string;
@@ -107,12 +108,81 @@ const agrees = (
   tm: TextMatch,
 ): boolean => part == null || tm.normalize(part) === tm.normalize(text);
 
+interface LocatedCell {
+  /** Position of its table on the page. */
+  table: number;
+  /** Position among the data rows of the table. */
+  row: number;
+  column: number;
+  /** The cell that equals the quote. */
+  cell: string;
+  /** The row cell the locator names; the first cell of the row when it names none. */
+  rowLabel: string;
+  /** The column cell the locator names; the top cell of the column when it names none. */
+  columnHeader: string;
+}
+
+/**
+ * The cells of the page's tables that equal the quote of a table item, where
+ * its locator says. This compares texts and does not read the table: which row
+ * is a header and which cell is a label is the model's reading.
+ * - `locator.rowLabel`, when given, has to equal a cell of the same row.
+ * - `locator.columnHeader`, when given, has to equal a cell of the same column,
+ *   in the same row or above it; the nearest one counts.
+ * A part that is null stands for the first cell of the row or the top cell of
+ * the column; a part that is empty once normalized has to equal that cell.
+ * The top row and the first column are left out: they hold a header or a row
+ * label, never the cell a locator addresses.
+ */
+function locateCells(
+  page: PageText,
+  ev: Evidence,
+  tm: TextMatch,
+): LocatedCell[] {
+  const quote = tm.normalize(ev.quote);
+  if (quote === "") return [];
+  const named = (
+    part: string | null,
+    first: string | undefined,
+    candidates: Array<string | undefined>,
+  ) => {
+    if (part === null) return first ?? "";
+    const target = tm.normalize(part);
+    if (target === "") candidates = [first];
+    return candidates.find(
+      (text) => text !== undefined && tm.normalize(text) === target,
+    );
+  };
+  const rowLabel = ev.locator?.rowLabel ?? null;
+  const columnHeader = ev.locator?.columnHeader ?? null;
+  return page.tables.flatMap(({ headers, rows }, table) =>
+    rows.flatMap((cells, row) =>
+      cells.flatMap((cell, column) => {
+        if (column === 0 || tm.normalize(cell) !== quote) return [];
+        const label = named(rowLabel, cells[0], cells);
+        const header = named(columnHeader, headers[column], [
+          ...rows
+            .slice(0, row + 1)
+            .reverse()
+            .map((above) => above[column]),
+          headers[column],
+        ]);
+        if (label === undefined || header === undefined) return [];
+        return [
+          { table, row, column, cell, rowLabel: label, columnHeader: header },
+        ];
+      }),
+    ),
+  );
+}
+
 /**
  * What a citation points to on its page, each text with the method that names
  * it; empty when the quote is empty or not there. A text item points to its
- * quote. The quote of a table item is compared with every header, row label and
- * other cell of the page's tables; such a cell also points to its row label and
- * its column header. The locator parts the item gives have to agree.
+ * quote. The quote of a table item is compared with every cell of the page's
+ * tables. A cell of the top row is a header and a cell of the first column a
+ * row label; any other cell also points to the row label and the column header
+ * that the locator names (`locateCells`).
  */
 function citedTexts(
   ev: Evidence,
@@ -127,25 +197,23 @@ function citedTexts(
       : [];
   const { rowLabel, columnHeader } = ev.locator ?? {};
   const cited = (text: string) => tm.normalize(text) === quote;
-  return page.tables.flatMap(({ headers, rows }) => [
+  const located = locateCells(page, ev, tm);
+  return page.tables.flatMap(({ headers, rows }, table) => [
     ...headers
       .filter((header) => cited(header) && agrees(columnHeader, header, tm))
       .map((text) => ({ method: "column_header" as const, text })),
-    ...rows
-      .filter(([label]) => agrees(rowLabel, label, tm))
-      .flatMap((row) =>
-        row.flatMap((cell, col) => {
-          if (!cited(cell)) return [];
-          const label = { method: "row_label" as const, text: row[0] };
-          if (col === 0) return [label];
-          if (!agrees(columnHeader, headers[col], tm)) return [];
-          return [
-            { method: "exact_cell" as const, text: cell },
-            label,
-            { method: "column_header" as const, text: headers[col] },
-          ];
-        }),
-      ),
+    ...rows.flatMap((row, index) => [
+      ...(cited(row[0]) && agrees(rowLabel, row[0], tm)
+        ? [{ method: "row_label" as const, text: row[0] }]
+        : []),
+      ...located
+        .filter((cell) => cell.table === table && cell.row === index)
+        .flatMap((cell) => [
+          { method: "exact_cell" as const, text: cell.cell },
+          { method: "row_label" as const, text: cell.rowLabel },
+          { method: "column_header" as const, text: cell.columnHeader },
+        ]),
+    ]),
   ]);
 }
 
@@ -194,24 +262,11 @@ function verifyValue(
       method: exact ? "exact_text" : "normalized_text",
     };
   }
-  // The quote has to be the cell at the row and column the item gives. Column 0
-  // holds the row labels, not values.
-  const { rowLabel, columnHeader } = ev.locator ?? {};
-  const cells = page.tables.flatMap(({ headers, rows }) =>
-    rows.flatMap((row) =>
-      row.filter(
-        (cell, col) =>
-          col !== 0 &&
-          quote !== "" &&
-          tm.normalize(cell) === quote &&
-          agrees(rowLabel, row[0], tm) &&
-          agrees(columnHeader, headers[col], tm),
-      ),
-    ),
-  );
+  // The quote has to be the one cell at the row and column the item gives.
+  const cells = locateCells(page, ev, tm);
   if (cells.length === 0) return fail("quote_not_on_page");
   if (cells.length > 1) return inconclusive();
-  return prints(cells[0])
+  return prints(cells[0].cell)
     ? { status: "verified", method: "exact_cell" }
     : absent;
 }

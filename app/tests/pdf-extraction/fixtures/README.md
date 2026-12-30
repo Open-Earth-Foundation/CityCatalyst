@@ -172,8 +172,12 @@ only digits, punctuation, whitespace and markup, by these rules:
   hyphens, ligatures and composed accents; a `*` between two digits is kept). A
   quote with another apostrophe, quote mark, dash or bullet character, or
   without a space the page prints, is `failed` (`quote_not_on_page`).
-- A table quote is the cell at the row label (the text in the first column) and
-  column header the model gives. No such cell: the value is `failed` (`quote_not_on_page`), like a text quote that is
+- A table quote is the cell whose row prints the row label the model gives, in
+  any of its cells, and whose column prints the column header it gives, in that
+  row or above (`locateCells`). Code compares texts and does not decide which
+  rows are headers: a header in the second row, a title row and a label in the
+  second column work. A part left `null` stands for the first cell of the row or
+  the top cell of the column. No such cell: the value is `failed` (`quote_not_on_page`), like a text quote that is
   not on the page. More than one: `inconclusive`.
 - A value verifies when its quote, or the cited cell of a table, prints it, both
   normalized and with every dash character read as a hyphen-minus. Code has no
@@ -195,8 +199,8 @@ only digits, punctuation, whitespace and markup, by these rules:
 - What a table citation points to is found by comparing texts (`citedTexts`). The
   quote is compared with every header, row label and other cell of the page's
   tables, and the locator parts it gives have to agree. A header or a row label
-  points to itself; another cell points to itself, its row label and its column
-  header, so one item for the value can also support its unit, scope, year and
+  points to itself; another cell points to itself and to the row label and the
+  column header its locator names, so one item for the value can also support its unit, scope, year and
   label. "I.1.1" verifies on the row "I.1.1 Residential buildings" (F4), a unit in
   the table's caption when the model cites the caption (D5), and a year over the
   row labels when the model cites that header (C9). A claim that cites the

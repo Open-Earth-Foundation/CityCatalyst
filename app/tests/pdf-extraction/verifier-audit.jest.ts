@@ -753,13 +753,15 @@ const CASES: AuditCase[] = [
       rowLabel: "Residential buildings",
       reference: "I.1.1",
     },
+    // The sector is found in the second column of the row; the reference in
+    // the first column is not what the locator names, so it stays open.
     now: {
-      value: "failed",
-      unit: I,
-      scope: I,
-      rowLabel: I,
+      value: V,
+      unit: V,
+      scope: V,
+      rowLabel: V,
       reference: I,
-      stored: null,
+      stored: STORED_1200,
     },
     expected: { value: V, unit: V, scope: V, rowLabel: V, reference: V },
   },

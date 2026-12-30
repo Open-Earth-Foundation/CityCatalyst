@@ -9,8 +9,6 @@ import {
   type CheckedResult,
   type ExtractionAdapter,
   fieldById,
-  type FieldCoverage,
-  type FieldCoverageState,
   type FieldStatus,
   type IssueDraft,
   type IssueKind,
@@ -18,6 +16,7 @@ import {
   type SourceRef,
   toSourceRef,
 } from "./contracts";
+import { fieldCoverage } from "./coverage";
 import {
   applyMultiplier,
   convert,
@@ -418,30 +417,9 @@ export function buildCheckedResult(input: {
 
   const documentPages = input.pageText.documentPages;
   const reviewed = parsed.output.pagesReviewed;
-  const fieldCoverage = (fieldId: string): FieldCoverage => {
-    // Several entries for one field add up.
-    const pagesSearched = [
-      ...new Set(
-        reviewed.filter((r) => r.fieldId === fieldId).flatMap((r) => r.pages),
-      ),
-    ]
-      .filter((p) => p >= 1 && (documentPages === null || p <= documentPages))
-      .sort((a, b) => a - b);
-    // Coverage says whether the extractor returned something for the field;
-    // whether it holds on the page is the verification's job.
-    const state: FieldCoverageState = observations.some(
-      (o) => o.fieldId === fieldId,
-    )
-      ? "found"
-      : pagesSearched.length > 0
-        ? "not_found_in_scope"
-        : "not_searched";
-    return { fieldId, state, pagesSearched };
-  };
 
-  // An empty result checked nothing, so it is never "verified"; whether the
-  // document really holds nothing for the adapter is for more processing to
-  // settle (`processingRequired` in `summarize`).
+  // An empty result checked nothing, so it is never "verified"; the coverage
+  // of its fields says whether anything is left to search.
   const qualityStatus = observations.reduce<FieldStatus>(
     (worst, o) =>
       SEVERITY[o.verification.status] > SEVERITY[worst]
@@ -463,10 +441,19 @@ export function buildCheckedResult(input: {
     })),
     coverage: {
       requestedScope: "full_document",
-      documentPages: input.pageText.documentPages,
+      documentPages,
       modelReportedReviewed: new Set(reviewed.flatMap((r) => r.pages)).size,
       pagesWithVerifiedEvidence: verifiedPages.size,
-      fields: input.adapter.fields.map((f) => fieldCoverage(f.id)),
+      // What the model reports it searched, whatever it found there.
+      fields: input.adapter.fields.map((f) => {
+        const entries = reviewed.filter((r) => r.fieldId === f.id);
+        return fieldCoverage({
+          fieldId: f.id,
+          // Several entries for one field add up; no entry is no report.
+          report: entries.length > 0 ? entries.flatMap((r) => r.pages) : null,
+          documentPages,
+        });
+      }),
     },
     issues,
     qualityStatus,
@@ -495,11 +482,12 @@ export function summarize(result: CheckedResult): {
     counts,
     // A person is asked only for what a person has to judge.
     reviewRequired: result.issues.some((i) => i.kind === "human_judgment"),
-    // An empty result and a never-searched field raise no issue, but more
-    // processing (another search, a second reading) is due for them too.
+    // More processing (another search, a second reading) is due for a
+    // `processing` issue and for a field not searched in full, which raises
+    // no issue. An empty result needs none when every field was searched in
+    // full: its coverage explains it.
     processingRequired:
       result.issues.some((i) => i.kind === "processing") ||
-      counts.candidates === 0 ||
-      result.coverage.fields.some((f) => f.state === "not_searched"),
+      result.coverage.fields.some((f) => f.coverage !== "complete"),
   };
 }

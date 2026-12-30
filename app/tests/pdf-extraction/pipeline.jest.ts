@@ -7,6 +7,7 @@ import {
   parseCandidates,
   summarize,
 } from "@/backend/pdf-extraction/pipeline";
+import { extractionState } from "@/backend/pdf-extraction/coverage";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { buildCandidateSchema } from "@/backend/pdf-extraction/contracts";
@@ -24,6 +25,7 @@ import type { MistralOcrResult } from "@/backend/MistralOcrService";
 import type {
   CandidateOutput,
   CheckedObservation,
+  CoverageState,
   ExtractionAdapter,
   Interpretation,
   IssueDraft,
@@ -1873,11 +1875,33 @@ describe("pipeline", () => {
     expect(result.coverage.fields).toEqual([
       {
         fieldId: "ghgi.emissions_cell",
-        state: "not_found_in_scope",
-        pagesSearched: [1],
+        coverage: "complete",
+        pagesReported: [1],
       },
     ]);
-    // No issue asks for a person; searching again is more processing.
+    expect(extractionState(result.coverage.fields[0], 0)).toBe(
+      "not_found_in_scope",
+    );
+    // The whole document was searched and nothing found: nothing is left to
+    // do.
+    expect(summarize(result)).toMatchObject({
+      reviewRequired: false,
+      processingRequired: false,
+    });
+  });
+
+  it("marks the field coverage unknown when the model reports nothing for it", () => {
+    const saved = clone(sampleResponse);
+    saved.envelope.data = { observations: [], evidence: [], pagesReviewed: [] };
+    const result = run(saved);
+    expect(result.qualityStatus).toBe("inconclusive");
+    expect(result.coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        coverage: "unknown",
+        pagesReported: [],
+      },
+    ]);
     expect(summarize(result)).toMatchObject({
       reviewRequired: false,
       processingRequired: true,
@@ -1886,29 +1910,85 @@ describe("pipeline", () => {
 
   it("marks the field not_searched when the model reports no searched pages for it", () => {
     const saved = clone(sampleResponse);
-    saved.envelope.data = { observations: [], evidence: [], pagesReviewed: [] };
+    saved.envelope.data = {
+      observations: [],
+      evidence: [],
+      pagesReviewed: [{ fieldId: "ghgi.emissions_cell", pages: [] }],
+    };
     const result = run(saved);
-    expect(result.qualityStatus).toBe("inconclusive");
     expect(result.coverage.fields).toEqual([
       {
         fieldId: "ghgi.emissions_cell",
-        state: "not_searched",
-        pagesSearched: [],
+        coverage: "not_searched",
+        pagesReported: [],
       },
     ]);
+    expect(extractionState(result.coverage.fields[0], 0)).toBe("undetermined");
     expect(summarize(result)).toMatchObject({
       reviewRequired: false,
       processingRequired: true,
     });
   });
 
-  it("marks the field found when the extractor returned a candidate", () => {
+  it("marks the field coverage complete when the model searched every page", () => {
     expect(run(sampleResponse).coverage.fields).toEqual([
-      { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
+      {
+        fieldId: "ghgi.emissions_cell",
+        coverage: "complete",
+        pagesReported: [1],
+      },
     ]);
   });
 
-  it("keeps coverage found when the only candidate fails verification", () => {
+  it("marks the field coverage partial, and asks for processing, when the model searched part of the document", () => {
+    const result = run(sampleResponse, { ...pageText, documentPages: 5 });
+    expect(result.observations).toHaveLength(4);
+    expect(result.issues).toEqual([]);
+    expect(result.coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        coverage: "partial",
+        pagesReported: [1],
+      },
+    ]);
+    // Every value checks out, but four pages were never searched.
+    expect(summarize(result)).toMatchObject({
+      reviewRequired: false,
+      processingRequired: true,
+      counts: { candidates: 4, verified: 4 },
+    });
+  });
+
+  it("drops the pages outside the document from what the field reports", () => {
+    const saved = clone(sampleResponse);
+    (saved.envelope.data as CandidateOutput).pagesReviewed = [
+      { fieldId: "ghgi.emissions_cell", pages: [0, 1, 7] },
+    ];
+    const result = run(saved);
+    expect(result.coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        coverage: "complete",
+        pagesReported: [1],
+      },
+    ]);
+  });
+
+  it("marks the field coverage unknown when every page it reports is outside the document", () => {
+    const saved = clone(sampleResponse);
+    (saved.envelope.data as CandidateOutput).pagesReviewed = [
+      { fieldId: "ghgi.emissions_cell", pages: [7] },
+    ];
+    expect(run(saved).coverage.fields).toEqual([
+      {
+        fieldId: "ghgi.emissions_cell",
+        coverage: "unknown",
+        pagesReported: [],
+      },
+    ]);
+  });
+
+  it("keeps coverage apart from verification when the only candidate fails", () => {
     // The model reads 850.2; the page prints 805.2.
     const saved = clone(sampleResponse);
     const data = saved.envelope.data as CandidateOutput;
@@ -1926,7 +2006,11 @@ describe("pipeline", () => {
     expect(result.observations[0].printed.value).toBe("850.2");
     expect(result.observations[0].verification.status).toBe("failed");
     expect(result.coverage.fields).toEqual([
-      { fieldId: "ghgi.emissions_cell", state: "found", pagesSearched: [1] },
+      {
+        fieldId: "ghgi.emissions_cell",
+        coverage: "complete",
+        pagesReported: [1],
+      },
     ]);
   });
 
@@ -1941,8 +2025,8 @@ describe("pipeline", () => {
     expect(result.coverage.fields).toEqual([
       {
         fieldId: "ghgi.emissions_cell",
-        state: "found",
-        pagesSearched: [1, 2, 3],
+        coverage: "complete",
+        pagesReported: [1, 2, 3],
       },
     ]);
   });
@@ -2534,8 +2618,11 @@ describe("a reported notation instead of a number", () => {
       issue: "number_not_in_quote",
     });
     expect(result.coverage.fields).toEqual([
-      { fieldId: FIELD, state: "found", pagesSearched: [1] },
+      { fieldId: FIELD, coverage: "complete", pagesReported: [1] },
     ]);
+    expect(
+      extractionState(result.coverage.fields[0], result.observations.length),
+    ).toBe("found");
   });
 
   it("never verifies an amount labelled as a notation", () => {
@@ -3133,14 +3220,15 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
   });
 
   describe("summarize", () => {
-    const empty = (pages: number[]) => {
+    /** An empty result; `pages` null is no report for the field. */
+    const empty = (pages: number[] | null, documentPages = 1) => {
       const saved = clone(sampleResponse);
       saved.envelope.data = {
         observations: [],
         evidence: [],
-        pagesReviewed: pages.length > 0 ? [{ fieldId: FIELD, pages }] : [],
+        pagesReviewed: pages === null ? [] : [{ fieldId: FIELD, pages }],
       };
-      return run(saved);
+      return run(saved, { ...pageText, documentPages });
     };
 
     it("asks for nothing when every observation is verified and every field was searched", () => {
@@ -3153,35 +3241,48 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("asks for processing, not for a person, when the result is empty", () => {
+    it("asks for nothing when the result is empty and the whole document was searched", () => {
       const result = empty([1]);
       expect(result.qualityStatus).toBe("inconclusive");
       expect(flags(result)).toEqual({
         reviewRequired: false,
-        processingRequired: true,
+        processingRequired: false,
       });
     });
 
-    it("asks for processing when a field was never searched", () => {
-      expect(flags(empty([]))).toEqual({
-        reviewRequired: false,
-        processingRequired: true,
-      });
-      // The same with a verified observation of another field.
-      const verified = scope2Cell({ scope: "Scope 2" });
-      expect(
-        flags({
-          ...verified,
-          coverage: {
-            ...verified.coverage,
-            fields: [
-              ...verified.coverage.fields,
-              { fieldId: "other", state: "not_searched", pagesSearched: [] },
-            ],
-          },
-        }),
-      ).toEqual({ reviewRequired: false, processingRequired: true });
-    });
+    it.each<[string, number[] | null, number]>([
+      ["no report for the field", null, 1],
+      ["no page searched", [], 1],
+      ["part of the document searched", [1], 5],
+      ["only pages outside the document", [7], 1],
+    ])(
+      "asks for processing, not for a person, when the result is empty with %s",
+      (_case, pages, documentPages) => {
+        expect(flags(empty(pages, documentPages))).toEqual({
+          reviewRequired: false,
+          processingRequired: true,
+        });
+      },
+    );
+
+    it.each<CoverageState>(["not_searched", "partial", "unknown"])(
+      "asks for processing when another field's coverage is %s, beside a verified observation",
+      (coverage) => {
+        const verified = scope2Cell({ scope: "Scope 2" });
+        expect(
+          flags({
+            ...verified,
+            coverage: {
+              ...verified.coverage,
+              fields: [
+                ...verified.coverage.fields,
+                { fieldId: "other", coverage, pagesReported: [] },
+              ],
+            },
+          }),
+        ).toEqual({ reviewRequired: false, processingRequired: true });
+      },
+    );
 
     it("gives every issue a kind", () => {
       for (const saved of [sampleResponse, unresolvedScopeResponse])

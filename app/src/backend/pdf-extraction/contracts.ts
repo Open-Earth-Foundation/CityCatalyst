@@ -471,20 +471,32 @@ export interface CheckedObservation {
 }
 
 /**
- * Whether the extractor returned something for a field, apart from whether it
- * verified. `found`: at least one observation, whatever its verification
- * status. `not_found_in_scope`: no observation, and the pages in
- * `pagesSearched` were searched for the field. `not_searched`: no observation
- * and no page searched for the field.
+ * What the method reports it searched for a field, within the requested
+ * scope. Stored. `not_searched`: no page. `partial`: some pages of the
+ * document. `complete`: every page. `unknown`: code cannot establish what was
+ * searched (no report for the field, only pages outside the document, or a
+ * document whose page count is unknown). Complete coverage does not mean that
+ * every value was extracted. `fieldCoverage` in coverage.ts decides it.
  */
-export type FieldCoverageState =
-  "found" | "not_found_in_scope" | "not_searched";
+export type CoverageState = "not_searched" | "partial" | "complete" | "unknown";
+
+/**
+ * Whether anything was found for a field, derived from its observations and
+ * its coverage and never stored (`extractionState` in coverage.ts). `found`:
+ * one or more observations, whatever their verification. `not_found_in_scope`:
+ * none, and coverage `partial` or `complete`. `undetermined`: none, and
+ * coverage `not_searched` or `unknown`.
+ */
+export type ExtractionState = "found" | "not_found_in_scope" | "undetermined";
 
 export interface FieldCoverage {
   fieldId: string;
-  state: FieldCoverageState;
-  /** Physical pages the method reports it searched for this field, sorted. */
-  pagesSearched: number[];
+  coverage: CoverageState;
+  /**
+   * The pages of the document the method reports it searched for this field,
+   * sorted, each once. Pages outside the document are left out.
+   */
+  pagesReported: number[];
 }
 
 export interface CheckedResult {
@@ -504,7 +516,10 @@ export interface CheckedResult {
     documentPages: number | null;
     modelReportedReviewed: number;
     pagesWithVerifiedEvidence: number;
-    /** One entry per adapter field: what was searched, separate from verification. */
+    /**
+     * One entry per adapter field: what was searched, apart from what was
+     * found and from verification.
+     */
     fields: FieldCoverage[];
   };
   issues: Issue[];
@@ -544,8 +559,9 @@ export interface RunStatus {
   /** Whether an issue needs a person's judgment (`human_judgment`). */
   reviewRequired: boolean | null;
   /**
-   * Whether more processing is due: a `processing` issue, a result with no
-   * observation, or a field that was never searched.
+   * Whether more processing is due: a `processing` issue, or a field whose
+   * coverage is not `complete`, since another search may find more. An empty
+   * result whose fields were all searched in full needs none.
    */
   processingRequired: boolean | null;
   counts: {

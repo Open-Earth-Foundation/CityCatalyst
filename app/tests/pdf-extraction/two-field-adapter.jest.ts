@@ -190,8 +190,8 @@ describe("the two-field test adapter", () => {
     expect(hazard.parsed).toBeNull();
     expect(hazard.normalized).toBeNull();
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", state: "found", pagesSearched: [1] },
-      { fieldId: "hazard", state: "found", pagesSearched: [1] },
+      { fieldId: "population", coverage: "complete", pagesReported: [1] },
+      { fieldId: "hazard", coverage: "complete", pagesReported: [1] },
     ]);
     expect(result.issues).toEqual([]);
     expect(result.qualityStatus).toBe("verified");
@@ -258,7 +258,7 @@ describe("the two-field test adapter", () => {
 describe("coverage per field", () => {
   const longDocument: PageTextResult = { ...onPage(PAGE), documentPages: 20 };
 
-  it("separates a field searched without a find from a field never searched", () => {
+  it("separates a field without a report from a field searched in part", () => {
     const result = run(
       {
         observations: [],
@@ -268,13 +268,13 @@ describe("coverage per field", () => {
       longDocument,
     );
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", state: "not_searched", pagesSearched: [] },
-      { fieldId: "hazard", state: "not_found_in_scope", pagesSearched: [17] },
+      { fieldId: "population", coverage: "unknown", pagesReported: [] },
+      { fieldId: "hazard", coverage: "partial", pagesReported: [17] },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(1);
   });
 
-  it("marks a field with a candidate found even when it reports no searched pages", () => {
+  it("keeps the coverage of a field with a candidate unknown when the model reports nothing for it", () => {
     const result = run(
       {
         observations: [population()],
@@ -287,12 +287,8 @@ describe("coverage per field", () => {
       longDocument,
     );
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", state: "found", pagesSearched: [] },
-      {
-        fieldId: "hazard",
-        state: "not_found_in_scope",
-        pagesSearched: [1, 2, 17],
-      },
+      { fieldId: "population", coverage: "unknown", pagesReported: [] },
+      { fieldId: "hazard", coverage: "partial", pagesReported: [1, 2, 17] },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(3);
   });

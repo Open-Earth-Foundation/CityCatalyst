@@ -7,6 +7,7 @@ import {
 } from "@/backend/pdf-extraction/registry";
 import {
   type AdapterAttribute,
+  type AdapterField,
   ExtractionStageError,
 } from "@/backend/pdf-extraction/contracts";
 import {
@@ -110,11 +111,11 @@ describe("adapter registration", () => {
       {
         id: "hazard",
         valueKind: "text" as const,
-        acceptedQuantities: ["absolute"] as const,
+        accepts: { quantities: ["absolute"] as const },
       },
     ];
     expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
-      expect.stringContaining("hazard: acceptedQuantities"),
+      `${ghgiAdapter.id}: hazard: accepts.quantities applies only to a number field`,
     ]);
   });
 
@@ -126,16 +127,29 @@ describe("adapter registration", () => {
     ]);
   });
 
-  it("reports an empty accepted quantities list", () => {
+  it.each<[string, AdapterField["accepts"], string]>([
+    ["quantities", { quantities: [] }, "accepts.quantities is empty"],
+    ["statements", { statements: [] }, "accepts.statements is empty"],
+  ])("reports an empty list of accepted %s", (_case, accepts, problem) => {
+    const fields = [
+      { id: "population", valueKind: "number" as const, accepts },
+    ];
+    expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
+      `${ghgiAdapter.id}: population: ${problem}`,
+    ]);
+  });
+
+  // "unclear" says the model cannot tell; accepting it would verify a guess.
+  it("reports an unclear statement among the accepted ones", () => {
     const fields = [
       {
         id: "population",
         valueKind: "number" as const,
-        acceptedQuantities: [],
+        accepts: { statements: ["affirmed", "unclear"] as const },
       },
     ];
     expect(checkAdapterRegistration({ ...ghgiAdapter, fields })).toEqual([
-      expect.stringContaining("population: acceptedQuantities is empty"),
+      `${ghgiAdapter.id}: population: accepts.statements may not list "unclear"`,
     ]);
   });
 

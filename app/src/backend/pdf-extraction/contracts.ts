@@ -87,6 +87,8 @@ export const INTERPRETATION_STATEMENTS = [
   "conditional",
   "unclear",
 ] as const;
+export type InterpretationStatement =
+  (typeof INTERPRETATION_STATEMENTS)[number];
 export const INTERPRETATION_QUANTITIES = [
   "absolute",
   "per_unit",
@@ -114,7 +116,7 @@ export const INTERPRETATION_SIGNS = [
  * `multiplier`.
  */
 export interface Interpretation {
-  statement: (typeof INTERPRETATION_STATEMENTS)[number];
+  statement: InterpretationStatement;
   /**
    * Number values only: every kind the amount is, each once ("about 10-15 t
    * per resident" is approximate, range and per_unit); empty when the model
@@ -336,12 +338,20 @@ export interface AdapterField {
    */
   notations?: readonly string[];
   /**
-   * The kinds of amount a number field reports. An amount stays verified only
-   * when the model reads at least one kind and every kind it reads is listed.
-   * Without a list a number field accepts only "absolute". Registration
-   * reports a list on a text field and an empty list.
+   * What the field accepts of the model's reading. A value stays verified only
+   * under a statement and, for an amount, kinds of amount that are listed;
+   * `acceptanceOf` in acceptance.ts decides from the same lists whether the
+   * observation is accepted. `statements`: without a list, only "affirmed".
+   * `quantities`: the kinds of amount a number field reports; the model must
+   * read at least one kind, and every kind it reads must be listed. Without a
+   * list, only "absolute". A text field has no quantity rule. Registration
+   * reports `quantities` on a text field, an empty list and "unclear" among
+   * the statements.
    */
-  acceptedQuantities?: readonly InterpretationQuantity[];
+  accepts?: {
+    statements?: readonly InterpretationStatement[];
+    quantities?: readonly InterpretationQuantity[];
+  };
   /**
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core
@@ -358,7 +368,10 @@ export interface AdapterAttribute {
   id: string;
   /** What the printed text may be read as; the core adds READING_UNCLEAR. */
   options?: readonly string[];
-  /** The options under which the attribute verifies. Goes with `options`. */
+  /**
+   * The options under which the attribute verifies and is accepted. Goes with
+   * `options`.
+   */
   accepted?: readonly string[];
 }
 
@@ -453,7 +466,8 @@ export interface ClaimOutcome {
  * search, the text of a source artifact loaded again).
  * `excluded`: nobody looks again; the model read the value clearly, the field
  * does not accept that reading and code has no reason to doubt it, so the
- * observation is left out. `issueKind` in pipeline.ts decides it.
+ * observation is left out (its `acceptance` is `rejected`). `issueKind` in
+ * pipeline.ts decides it.
  */
 export type IssueKind = "human_judgment" | "processing" | "excluded";
 
@@ -483,6 +497,19 @@ export interface Issue {
  */
 export type IssueDraft = Omit<Issue, "kind">;
 
+/**
+ * Whether an observation meets what its field and the adapter's attributes
+ * accept, decided by the core from the adapter's declaration (`acceptanceOf`
+ * in acceptance.ts). `accepted`: it meets them. `rejected`: the model read the
+ * value clearly and a reading is outside what is accepted; the observation
+ * keeps its value, interpretation and evidence, is left out of the field's
+ * values and needs nobody. `undetermined`: not enough to decide (the
+ * observation failed, code found the reading unsupported or could not tell
+ * which text the evidence was read from, or a reading the rule needs is
+ * unclear or missing).
+ */
+export type Acceptance = "accepted" | "rejected" | "undetermined";
+
 export interface CheckedObservation {
   /** "obs_<n>", n from 1, by position in candidates. */
   observationId: string;
@@ -508,10 +535,12 @@ export interface CheckedObservation {
   /**
    * The model's reading of the value, copied as returned. It is model-sourced:
    * code only checks that it fits what is printed and leaves anything other
-   * than an affirmed amount of accepted kinds inconclusive (see
+   * than a statement and kinds of amount the field accepts inconclusive (see
    * `checkInterpretation`).
    */
   interpretation: Interpretation;
+  /** Whether the field accepts the reading (see `acceptanceOf`). */
+  acceptance: Acceptance;
   verification: {
     /** The worst `sourceArtifact` outcome of its claims, `not_applicable` left out. */
     status: FieldStatus;

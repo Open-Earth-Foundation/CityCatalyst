@@ -234,7 +234,7 @@ a GHGI name appears in the core's code or in the shared prompt.
   report: a scale in `printed.scale` ("millones" of "5 millones") with what it
   is worth in `interpretation.multiplier` (a power of ten from 10 to 10^12,
   which the schema enforces), the others in `quantity`, whose kinds the field
-  accepts or not (`acceptedQuantities`). Code checks only that the citation
+  accepts or not (`accepts.quantities`). Code checks only that the citation
   prints the model's scale string: the value's quote or, for a table cell, the
   cited column header. Whether that text scales the value is the model's reading
   (H36, H46). Then it multiplies the number exactly. A scale without a

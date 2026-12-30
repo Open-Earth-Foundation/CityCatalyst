@@ -1,5 +1,6 @@
 // Composes the checked result from the candidates, their verification and the
 // unit conversion. Pure functions: no I/O, and nothing here logs PDF content.
+import { acceptanceOf } from "./acceptance";
 import {
   acceptsNotation,
   type AdapterField,
@@ -27,7 +28,6 @@ import {
   plainUnit,
   readNumber,
 } from "./normalize";
-import { rejectsReading } from "./interpretation";
 import type { PageTextResult } from "./page-text";
 import { assignSourceArtifacts, originalDocumentOutcome } from "./provenance";
 import type { ObservationVerification } from "./verify-evidence";
@@ -261,56 +261,30 @@ function checkComponents(
 }
 
 /**
- * Who resolves an issue. `issues` are all the issues of the result.
- * 1. `processing` for `source_artifact_unavailable`, whatever the
- *    observation's reading: code could not tell which text the evidence was
- *    read from, so nothing about the quote was checked, and loading the text
- *    again may settle it.
- * 2. `excluded` for every issue of an observation whose reading the field
- *    does not accept (see `rejectsReading`), unless code found that reading
- *    unsupported (`interpretation_unsupported`, a missing scale aside) or
- *    the observation ended `failed`: the model read the value clearly, the
- *    field has no use for it, and code has no reason to doubt the reading.
- *    Nobody looks again, except at an issue under points 1 and 3.
- * 3. `human_judgment` for a printed unit the model reads as one the field does
- *    not list (`unsupported_unit`): the amount and its unit are on the page,
- *    but the field has no rule that converts it, so a person decides what to do
- *    with the amount. The model may have misread a unit the field does list; a
- *    second reading does not check that yet.
- * 4. `processing` for everything else, including a missing unit and every
- *    issue of an observation that ended `failed`: the first reading may have
- *    been wrong about a value the document holds, so a second reading looks.
- *    A failed observation is never excluded: code could not show the page
- *    says what the model read, so a rejection of that reading (for example
- *    a per-resident amount read from words not on the page) proves nothing.
+ * Who resolves an issue, from the observation it names.
+ * 1. `human_judgment` for a printed unit the model reads as one the field does
+ *    not list (`unsupported_unit`), whatever the observation's acceptance: the
+ *    amount and its unit are on the page, but the field has no rule that
+ *    converts it, so a person decides what to do with the amount. The model
+ *    may have misread a unit the field does list; a second reading does not
+ *    check that yet.
+ * 2. `excluded` for every other issue of an observation whose `acceptance` is
+ *    `rejected`: the model read the value clearly, the field has no use for
+ *    it, and code has no reason to doubt the reading. Nobody looks again.
+ * 3. `processing` for everything else, including a missing unit, an uncertain
+ *    reading and every issue of an observation that ended `failed` or cites
+ *    evidence without its source artifact (`source_artifact_unavailable`):
+ *    such an observation is never rejected (see `acceptanceOf`), since the
+ *    first reading may have been wrong about a value the document holds, or
+ *    loading the text again may settle it, so a second reading looks.
  */
 export function issueKind(
   issue: IssueDraft,
   observation: CheckedObservation | undefined,
-  field: AdapterField | undefined,
-  issues: readonly IssueDraft[],
 ): IssueKind {
-  if (issue.code === "source_artifact_unavailable") return "processing";
   if (issue.code === "unsupported_unit" && observation?.printed.unit != null)
     return "human_judgment";
-  const rejected =
-    observation !== undefined &&
-    field !== undefined &&
-    observation.verification.status !== "failed" &&
-    rejectsReading(
-      observation.interpretation,
-      field,
-      observation.notation === null ? "value" : "notation",
-    ) &&
-    // A scale the citation does not print casts no doubt on the statement or
-    // kind of amount that the field rejects.
-    !issues.some(
-      (other) =>
-        other.observationId === observation.observationId &&
-        other.code === "interpretation_unsupported" &&
-        other.detail?.check !== "scale_not_in_quote",
-    );
-  return rejected ? "excluded" : "processing";
+  return observation?.acceptance === "rejected" ? "excluded" : "processing";
 }
 
 export function buildCheckedResult(input: {
@@ -358,6 +332,20 @@ export function buildCheckedResult(input: {
     input.adapter.fields,
     parsed.observationIds,
   );
+  /** Whether the field accepts the observation, given `issues` of the result. */
+  const acceptanceFor = (
+    o: Omit<CheckedObservation, "acceptance">,
+    issues: readonly IssueDraft[],
+  ) =>
+    acceptanceOf({
+      status: o.verification.status,
+      interpretation: o.interpretation,
+      field: fieldById(input.adapter.fields, o.fieldId),
+      valueKind: o.notation === null ? "value" : "notation",
+      attributes: input.adapter.attributes,
+      printed: o.printed,
+      issues: issues.filter((i) => i.observationId === o.observationId),
+    });
   const observations: CheckedObservation[] = candidates.map((c, index) => {
     const v = verification[index];
     const conv = conversion[index];
@@ -380,7 +368,7 @@ export function buildCheckedResult(input: {
       fields.unit = { status: "inconclusive", issue: issue.code };
       if (SEVERITY[status] < SEVERITY.inconclusive) status = "inconclusive";
     }
-    return {
+    const observation: Omit<CheckedObservation, "acceptance"> = {
       observationId,
       fieldId: c.fieldId,
       printed: c.printed,
@@ -400,6 +388,16 @@ export function buildCheckedResult(input: {
         ),
         ruleVersion: `${VERIFY_RULE_VERSION}+${NORMALIZE_RULE_VERSION}`,
       },
+    };
+    // The adapter's checks see the acceptance the verifier's issues give;
+    // it is decided again below, with their issues.
+    return {
+      ...observation,
+      acceptance: acceptanceFor(observation, [
+        ...v.issues,
+        ...conv.issues,
+        ...groupIssues,
+      ]),
     };
   });
 
@@ -428,8 +426,8 @@ export function buildCheckedResult(input: {
     if (SEVERITY[verification.status] < SEVERITY.inconclusive)
       verification.status = "inconclusive";
   }
-  // The kind depends on all the issues of an observation, so it is decided
-  // last.
+  // Acceptance and the kind depend on all the issues of an observation and its
+  // final status, so they are decided last.
   const byId = new Map(observations.map((o) => [o.observationId, o]));
   const drafts = [
     ...verification.flatMap((v) => v.issues),
@@ -437,19 +435,12 @@ export function buildCheckedResult(input: {
     ...groupIssues,
     ...checkIssues,
   ];
-  const issues = drafts.map((issue, i) => {
-    const observation = byId.get(issue.observationId ?? "");
-    return {
-      ...issue,
-      id: `i${i + 1}`,
-      kind: issueKind(
-        issue,
-        observation,
-        observation && fieldById(input.adapter.fields, observation.fieldId),
-        drafts,
-      ),
-    };
-  });
+  for (const o of observations) o.acceptance = acceptanceFor(o, drafts);
+  const issues = drafts.map((issue, i) => ({
+    ...issue,
+    id: `i${i + 1}`,
+    kind: issueKind(issue, byId.get(issue.observationId ?? "")),
+  }));
 
   const verifiedPages = new Set<number>();
   const evidenceById = new Map(evidence.map((e) => [e.id, e]));

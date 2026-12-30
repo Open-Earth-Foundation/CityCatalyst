@@ -1000,7 +1000,7 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       ...twoFieldAdapter,
       fields: twoFieldAdapter.fields.map((f) =>
         f.id === "population"
-          ? { ...f, acceptedQuantities: ["absolute", "approximate"] }
+          ? { ...f, accepts: { quantities: ["absolute", "approximate"] } }
           : f,
       ),
     };

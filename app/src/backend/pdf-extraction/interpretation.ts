@@ -6,18 +6,20 @@
  * adapter's options a printed attribute is, the model reads; code only checks
  * that the words it cites come from the value's quote, that the citation prints
  * the scale it reports, that its number has the printed digits and that the
- * reading is consistent with what was printed, and leaves anything other than an
- * affirmed amount of accepted kinds, or an attribute read as an option the
- * adapter does not accept, inconclusive. It never verifies anything.
+ * reading is consistent with what was printed, and leaves anything other than a
+ * statement and kinds of amount the field accepts, or an attribute read as an
+ * option the adapter does not accept, inconclusive. It never verifies anything.
+ * Whether the observation is accepted is decided in acceptance.ts, from the
+ * same lists.
  */
 import type {
   AdapterAttribute,
   AdapterField,
   CandidateOutput,
   Interpretation,
-  InterpretationQuantity,
   ObservationValueKind,
 } from "./contracts";
+import { acceptedQuantities, acceptedStatements } from "./acceptance";
 import { printsMinus, readNumber } from "./normalize";
 import type { TextMatch } from "./text-match";
 
@@ -45,29 +47,6 @@ export interface InterpretationFlag {
     | "reading_not_accepted"
     | "unit_without_reading"
     | "reading_without_unit";
-}
-
-const DEFAULT_QUANTITIES: readonly InterpretationQuantity[] = ["absolute"];
-
-/**
- * Whether the reading is definite and the field does not accept it: the
- * document denies the value or makes it depend on something, or the amount is
- * of a kind the field does not report. Such a value is left out. An uncertain
- * reading ("unclear", no kind of amount) is not a rejection.
- */
-export function rejectsReading(
-  interpretation: Interpretation,
-  field: AdapterField,
-  valueKind: ObservationValueKind,
-): boolean {
-  const amount = field.valueKind === "number" && valueKind === "value";
-  const accepted = field.acceptedQuantities ?? DEFAULT_QUANTITIES;
-  return (
-    interpretation.statement === "negated" ||
-    interpretation.statement === "conditional" ||
-    (amount &&
-      (interpretation.quantity ?? []).some((kind) => !accepted.includes(kind)))
-  );
 }
 
 /** The issues the interpretation raises, the unsupported citation first. */
@@ -124,10 +103,10 @@ export function checkInterpretation(input: {
   // Only amounts have a quantity; text values and notations ignore it. An
   // empty set means the model could not tell what kind of amount it is.
   const amount = field.valueKind === "number" && input.valueKind === "value";
-  const accepted = field.acceptedQuantities ?? DEFAULT_QUANTITIES;
+  const accepted = acceptedQuantities(field);
   const quantity = interpretation.quantity ?? null;
   if (
-    interpretation.statement !== "affirmed" ||
+    !acceptedStatements(field).includes(interpretation.statement) ||
     (amount &&
       (quantity === null ||
         quantity.length === 0 ||

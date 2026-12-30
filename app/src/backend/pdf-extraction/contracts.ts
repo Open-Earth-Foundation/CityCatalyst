@@ -369,8 +369,9 @@ export interface AdapterAttribute {
   /** What the printed text may be read as; the core adds READING_UNCLEAR. */
   options?: readonly string[];
   /**
-   * The options under which the attribute verifies and is accepted. Goes with
-   * `options`.
+   * The options under which the attribute verifies. Goes with `options`. A
+   * printed attribute read as another option leaves the observation's
+   * acceptance `undetermined`; only the field's `accepts` rejects.
    */
   accepted?: readonly string[];
 }
@@ -500,13 +501,14 @@ export type IssueDraft = Omit<Issue, "kind">;
 /**
  * Whether an observation meets what its field and the adapter's attributes
  * accept, decided by the core from the adapter's declaration (`acceptanceOf`
- * in acceptance.ts). `accepted`: it meets them. `rejected`: the model read the
- * value clearly and a reading is outside what is accepted; the observation
+ * in acceptance.ts). `accepted`: it meets them. `rejected`: the model read
+ * clearly a statement or kind of amount the field does not accept
+ * (`AdapterField.accepts`) and code has no reason to doubt it; the observation
  * keeps its value, interpretation and evidence, is left out of the field's
  * values and needs nobody. `undetermined`: not enough to decide (the
  * observation failed, code found the reading unsupported or could not tell
- * which text the evidence was read from, or a reading the rule needs is
- * unclear or missing).
+ * which text the evidence was read from, a reading the rule needs is unclear
+ * or missing, or a printed attribute is read as an option it does not accept).
  */
 export type Acceptance = "accepted" | "rejected" | "undetermined";
 

@@ -4,8 +4,9 @@
  * (`AdapterField.accepts`) and the options each attribute accepts
  * (`AdapterAttribute.accepted`). Whether a sentence denies an amount or gives
  * it per resident, and which option a printed attribute is, the model reads;
- * code only compares those readings with the lists. A reading code has reason
- * to doubt rejects nothing.
+ * code only compares those readings with the lists. Only the field's lists
+ * reject; an attribute's options decide whether it verifies, and a reading
+ * code has reason to doubt rejects nothing.
  */
 import {
   type Acceptance,
@@ -39,21 +40,30 @@ export function acceptedQuantities(
 }
 
 /**
- * `undetermined` when the observation failed, when code found the reading
- * unsupported (`interpretation_unsupported`, a misplaced scale included), when
- * code could not tell which text the evidence was read from
- * (`source_artifact_unavailable`: nothing about the quote was checked), or
- * when a reading the rule needs is unclear, empty or missing. Else `rejected`
- * when the statement, a kind of amount or a printed attribute's reading is
- * outside what the field and the attribute accept. Else `accepted`.
+ * Decides in this order:
+ * 1. `undetermined` when the observation failed, when code found the reading
+ *    unsupported (`interpretation_unsupported`) or when code could not tell
+ *    which text the evidence was read from (`source_artifact_unavailable`:
+ *    nothing about the quote was checked). A scale the citation does not print
+ *    (check `scale_not_in_quote`) casts no doubt on the statement or the kind
+ *    of amount, so it does not count here.
+ * 2. Else `rejected` when the statement or a kind of amount is definite and
+ *    outside what the field accepts (`AdapterField.accepts`). A clear
+ *    disqualifying reading wins over an unclear or missing other one: a
+ *    negation of an amount of no kind is rejected.
+ * 3. Else `undetermined` when a reading the rule needs is unclear, empty or
+ *    missing, or a printed attribute is read as an option it does not accept.
+ * 4. Else `accepted`.
  *
  * The rule needs the statement; for an amount (a number field's value, not a
  * notation) its kinds of amount; and the reading of each printed attribute
  * that has options. An attribute that is not printed has no reading to need.
- * A failed observation is never rejected: code could not show that the page
- * says what the model read, so a rejection of that reading proves nothing.
- * Acceptance does not depend on the rest of verification: an accepted value
- * may still be inconclusive.
+ * Only the field's own rules reject: an attribute's `accepted` options decide
+ * whether the attribute verifies, so a reading outside them leaves the
+ * observation for a second reading. A failed observation is never rejected:
+ * code could not show that the page says what the model read, so a rejection
+ * of that reading proves nothing. Acceptance does not depend on the rest of
+ * verification: an accepted value may still be inconclusive.
  */
 export function acceptanceOf(input: {
   /** The observation's final status. */
@@ -69,36 +79,40 @@ export function acceptanceOf(input: {
   const { interpretation, field } = input;
   const doubted = input.issues.some(
     (issue) =>
-      issue.code === "interpretation_unsupported" ||
+      (issue.code === "interpretation_unsupported" &&
+        issue.detail?.check !== "scale_not_in_quote") ||
       issue.code === "source_artifact_unavailable",
   );
   if (input.status === "failed" || doubted) return "undetermined";
 
+  const { statement } = interpretation;
   const amount = field.valueKind === "number" && input.valueKind === "value";
   const quantity = interpretation.quantity ?? null;
-  const readings = input.attributes.flatMap(({ id, options, accepted }) =>
-    options && (input.printed[id] ?? null) !== null
-      ? [{ reading: interpretation.readings?.[id] ?? null, accepted }]
-      : [],
-  );
-  if (
-    interpretation.statement === "unclear" ||
-    (amount && (quantity === null || quantity.length === 0)) ||
-    readings.some(
-      ({ reading }) => reading === null || reading === READING_UNCLEAR,
-    )
-  )
-    return "undetermined";
-
   const quantities = acceptedQuantities(field);
+  // An unclear statement is not a definite reading, so it never rejects;
+  // registration keeps "unclear" out of `accepts.statements`.
   if (
-    !acceptedStatements(field).includes(interpretation.statement) ||
-    (amount && (quantity ?? []).some((kind) => !quantities.includes(kind))) ||
-    readings.some(
-      ({ reading, accepted }) =>
-        reading !== null && !(accepted ?? []).includes(reading),
-    )
+    (statement !== "unclear" &&
+      !acceptedStatements(field).includes(statement)) ||
+    (amount && (quantity ?? []).some((kind) => !quantities.includes(kind)))
   )
     return "rejected";
+
+  // A printed attribute whose reading is missing, unclear or not accepted.
+  const attributeOpen = input.attributes.some(({ id, options, accepted }) => {
+    if (!options || (input.printed[id] ?? null) === null) return false;
+    const reading = interpretation.readings?.[id] ?? null;
+    return (
+      reading === null ||
+      reading === READING_UNCLEAR ||
+      !(accepted ?? []).includes(reading)
+    );
+  });
+  if (
+    statement === "unclear" ||
+    (amount && (quantity === null || quantity.length === 0)) ||
+    attributeOpen
+  )
+    return "undetermined";
   return "accepted";
 }

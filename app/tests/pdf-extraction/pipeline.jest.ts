@@ -3009,6 +3009,18 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         { statement: "conditional" },
       ],
       [
+        "a negation of an unclear amount",
+        "Scope 1 emissions were NOT 1200 tCO2e.",
+        "1200",
+        { statement: "negated", quantity: [] },
+      ],
+      [
+        "an unclear statement about a per-resident amount",
+        "Scope 1 emissions were 12 tCO2e for each resident.",
+        "12",
+        { statement: "unclear", quantity: ["per_unit"] },
+      ],
+      [
         "an approximate amount",
         "Scope 1 emissions were approximately 12 tCO2e.",
         "12",
@@ -3033,22 +3045,19 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
     });
   });
 
-  // Code found the scale unsupported, so it does not reject the reading: a
-  // second reading looks again (see `acceptanceOf`).
-  it("keeps a per-resident amount whose scale is missing from the quote for processing", () => {
+  it("does not let a scale missing from the quote keep a per-resident amount from exclusion", () => {
     const result = sentence(
       "Scope 1 emissions were 12 tCO2e for each resident.",
       { value: "12", scale: "million" },
       { ...AFFIRMED_AMOUNT, quantity: ["per_unit"], multiplier: 1_000_000 },
     );
-    expect(result.observations[0].acceptance).toBe("undetermined");
     expect(kinds(result)).toEqual([
-      ["interpretation_unsupported", "value", "processing"],
-      ["interpretation_flagged", "value", "processing"],
+      ["interpretation_unsupported", "value", "excluded"],
+      ["interpretation_flagged", "value", "excluded"],
     ]);
     expect(flags(result)).toEqual({
       reviewRequired: false,
-      processingRequired: true,
+      processingRequired: false,
     });
   });
 
@@ -3079,23 +3088,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       );
       expect(kinds(result)).toEqual([
         ["interpretation_flagged", "value", "excluded"],
-      ]);
-      expect(flags(result)).toEqual({
-        reviewRequired: false,
-        processingRequired: false,
-      });
-    });
-
-    // The year attribute accepts only the period the value covers.
-    it("excludes a value whose printed year is read as another date", () => {
-      const result = sentence(
-        "In 2023 Scope 1 emissions were 1200 tCO2e.",
-        { year: "2023" },
-        { ...AFFIRMED_AMOUNT, readings: { scope: "1", year: "other" } },
-      );
-      expect(result.observations[0].acceptance).toBe("rejected");
-      expect(kinds(result)).toEqual([
-        ["interpretation_flagged", "year", "excluded"],
       ]);
       expect(flags(result)).toEqual({
         reviewRequired: false,
@@ -3172,15 +3164,6 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         "an unclear statement with no quantity",
         { statement: "unclear", quantity: [] },
       ],
-      // A reading the rule needs is uncertain, so nothing is rejected.
-      [
-        "a negation of an amount of no kind",
-        { statement: "negated", quantity: [] },
-      ],
-      [
-        "an unclear statement about a per-resident amount",
-        { statement: "unclear", quantity: ["per_unit"] },
-      ],
     ])("gives %s the kind processing", (_case, reading) => {
       const result = sentence(PLAIN, {}, { ...AFFIRMED_AMOUNT, ...reading });
       expect(kinds(result)).toEqual([
@@ -3192,11 +3175,14 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    it("gives a year read as unclear the kind processing", () => {
+    it.each<[string, string]>([
+      ["another date", "other"],
+      ["an unclear date", "unclear"],
+    ])("gives a year read as %s the kind processing", (_case, year) => {
       const result = sentence(
         "In 2023 Scope 1 emissions were 1200 tCO2e.",
         { year: "2023" },
-        { ...AFFIRMED_AMOUNT, readings: { scope: "1", year: "unclear" } },
+        { ...AFFIRMED_AMOUNT, readings: { scope: "1", year } },
       );
       expect(kinds(result)).toEqual([
         ["interpretation_flagged", "year", "processing"],

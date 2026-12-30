@@ -216,7 +216,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       "were NOT",
       "Scope 1",
     ],
-    ["As emissÃµes residenciais nÃ£o foram 1200 tCO2e.", "nÃ£o foram", null],
+    ["As emissões residenciais não foram 1200 tCO2e.", "não foram", null],
   ])(
     "leaves the negated amount in %j inconclusive",
     (sentence, reasonQuote, scope) => {

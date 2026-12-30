@@ -1540,15 +1540,16 @@ function outcome(c: AuditCase): Outcome {
     ],
     pagesReviewed: [],
   };
-  const { pages } = buildPageText([{ page: 1, markdown: c.page }], {
-    documentPages: 1,
-    producer: "test",
-  });
+  const { pages, sourceArtifacts } = buildPageText(
+    [{ page: 1, markdown: c.page }],
+    { documentPages: 1, producer: "test" },
+  );
   const verification = verifyObservations(
     output,
     pages,
     defaultTextMatch,
     adapter,
+    sourceArtifacts,
   );
   const [conversion] = convertObservations(
     { output, observationIds: ["obs_1"] },

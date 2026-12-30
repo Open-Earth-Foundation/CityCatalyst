@@ -8,6 +8,7 @@ import {
 } from "@/backend/pdf-extraction/contracts";
 import {
   buildPageText,
+  ocrArtifacts,
   type PageText,
 } from "@/backend/pdf-extraction/page-text";
 import {
@@ -59,11 +60,19 @@ interface ObsInput {
   unitReading?: Interpretation["unit"];
 }
 
+/** Verifies against the pages as replay does: the model got every page's OCR text. */
 const verify = (
   output: CandidateOutput,
   pages: Map<number, PageText>,
   adapter: ExtractionAdapter = ghgiAdapter,
-) => verifyObservations(output, pages, defaultTextMatch, adapter);
+) =>
+  verifyObservations(
+    output,
+    pages,
+    defaultTextMatch,
+    adapter,
+    ocrArtifacts(pages.values(), "test"),
+  );
 
 const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
 
@@ -227,21 +236,30 @@ describe("verifyObservations, value", () => {
     expect(v.fields.scope).toEqual({ status: "verified", method: "in_quote" });
   });
 
-  it("records quote_not_on_page for a missing quote, page 0 and a page beyond the document", () => {
-    const cases = [
+  it("records quote_not_on_page for a quote that is not on its page", () => {
+    const [v] = verify(
       obs({ quote: "Commercial buildings: 1,200 tCO2e in Scope 1" }),
-      obs({ page: 0 }),
-      obs({ page: -3 }),
-      obs({ page: 5 }),
-    ];
-    for (const candidate of cases) {
-      const [v] = verify(candidate, prose);
-      expect(v.fields.value).toEqual({
-        status: "failed",
-        issue: "quote_not_on_page",
-      });
-    }
+      prose,
+    );
+    expect(v.fields.value).toEqual({
+      status: "failed",
+      issue: "quote_not_on_page",
+    });
   });
+
+  // The model was given no text of such a page, so code cannot tell what it
+  // read: the value is not checked against anything.
+  it.each([0, -3, 5])(
+    "leaves a value that cites page %i of a one-page document inconclusive, with source_artifact_unavailable",
+    (page) => {
+      const [v] = verify(obs({ page }), prose);
+      expect(v.fields.value).toEqual({
+        status: "inconclusive",
+        issue: "source_artifact_unavailable",
+      });
+      expect(v.status).toBe("inconclusive");
+    },
+  );
 
   it.each(["value", "notation"] as const)(
     "records quote_not_on_page for a %s with an empty quote",
@@ -2340,15 +2358,14 @@ describe("a reported notation instead of a number", () => {
     });
   });
 
-  it("leaves a unit claimed with a notation inconclusive", () => {
+  // A notation replaces an amount, so a unit printed with it describes none.
+  it("gives a unit claimed with a notation not_applicable, with no issue", () => {
     const quote = "Residential buildings: NE tCO2e";
     const [v] = verify(notation("NE", quote, { unit: "tCO2e" }), onPage(quote));
     expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-    expect(v.status).toBe("inconclusive");
+    expect(v.fields.unit).toEqual({ status: "not_applicable" });
+    expect(v.status).toBe("verified");
+    expect(v.issues).toEqual([]);
   });
 
   describe("in a table", () => {
@@ -3297,10 +3314,19 @@ const checked = (output: CandidateOutput, markdown: string[]) => {
     verification,
     conversion: convertObservations(parsed, verification, ghgiAdapter),
     pageText,
+    sourceArtifacts: pageText.sourceArtifacts,
     lineage: { rawOutputRef: "", verificationRef: "", conversionRef: "" },
   });
   return {
-    fields: result.observations.map((o) => o.verification.fields),
+    // The check against the OCR text each claim was read from.
+    fields: result.observations.map((o) =>
+      Object.fromEntries(
+        Object.entries(o.verification.fields).map(([claim, outcome]) => [
+          claim,
+          outcome?.sourceArtifact,
+        ]),
+      ),
+    ),
     status: result.observations.map((o) => o.verification.status),
     stored: result.observations.map((o) => o.normalized?.value ?? null),
     issues: result.issues,
@@ -3396,19 +3422,28 @@ describe("a claim follows its citation", () => {
   });
 
   it.each([
-    ["is not on its page", "Scope 1 emissions", 1],
-    ["is on another page than the cited one", "Scope 1 total", 2],
-    ["cites a page the document does not have", "Scope 1 total", 9],
-    ["is empty", "", 1],
-  ])("leaves a scope whose quote %s inconclusive", (_case, quote, page) => {
-    const { fields } = outcomes(
-      ["Scope 1 total\nEmissions were 1,200 tCO2e.", "Annex"],
-      { quote: "Emissions were 1,200 tCO2e." },
-      { scope: "Scope 1" },
-      citation(quote, "text", null, page),
-    );
-    expect(fields[0].scope).toEqual(UNSURE);
-  });
+    ["is not on its page", "Scope 1 emissions", 1, UNSURE],
+    ["is on another page than the cited one", "Scope 1 total", 2, UNSURE],
+    // The model was given no text of page 9.
+    [
+      "cites a page the document does not have",
+      "Scope 1 total",
+      9,
+      { status: "inconclusive", issue: "source_artifact_unavailable" },
+    ],
+    ["is empty", "", 1, UNSURE],
+  ])(
+    "leaves a scope whose quote %s inconclusive",
+    (_case, quote, page, outcome) => {
+      const { fields } = outcomes(
+        ["Scope 1 total\nEmissions were 1,200 tCO2e.", "Annex"],
+        { quote: "Emissions were 1,200 tCO2e." },
+        { scope: "Scope 1" },
+        citation(quote, "text", null, page),
+      );
+      expect(fields[0].scope).toEqual(outcome);
+    },
+  );
 
   const SCOPE_1_TOTAL = inCell("Scope 1 total", "Emissions", "1,200");
   const RESIDENTIAL = inCell("I.1.1 Residential buildings", "Emissions", "500");

@@ -3,16 +3,19 @@
 import {
   acceptsNotation,
   type AdapterField,
+  type ClaimOutcome,
   ExtractionStageError,
   type CandidateOutput,
   type CheckedObservation,
   type CheckedResult,
   type ExtractionAdapter,
   fieldById,
+  type FieldOutcome,
   type FieldStatus,
   type IssueDraft,
   type IssueKind,
   type RunStatus,
+  type SourceArtifact,
   type SourceRef,
   toSourceRef,
 } from "./contracts";
@@ -26,6 +29,7 @@ import {
 } from "./normalize";
 import { rejectsReading } from "./interpretation";
 import type { PageTextResult } from "./page-text";
+import { assignSourceArtifacts, originalDocumentOutcome } from "./provenance";
 import type { ObservationVerification } from "./verify-evidence";
 import { VERIFY_RULE_VERSION } from "./verify-evidence";
 
@@ -42,8 +46,13 @@ export interface ConversionRecord {
   issues: IssueDraft[];
 }
 
+// Observation statuses are the worst of their claims' checks against the
+// artifact, which are never `not_checked`; a claim whose check does not apply
+// never makes one worse.
 const SEVERITY: Record<FieldStatus, number> = {
+  not_applicable: -1,
   verified: 0,
+  not_checked: 1,
   inconclusive: 1,
   failed: 2,
 };
@@ -253,18 +262,22 @@ function checkComponents(
 
 /**
  * Who resolves an issue. `issues` are all the issues of the result.
- * 1. `excluded` for every issue of an observation whose reading the field
+ * 1. `processing` for `source_artifact_unavailable`, whatever the
+ *    observation's reading: code could not tell which text the evidence was
+ *    read from, so nothing about the quote was checked, and loading the text
+ *    again may settle it.
+ * 2. `excluded` for every issue of an observation whose reading the field
  *    does not accept (see `rejectsReading`), unless code found that reading
  *    unsupported (`interpretation_unsupported`, a missing scale aside) or
  *    the observation ended `failed`: the model read the value clearly, the
  *    field has no use for it, and code has no reason to doubt the reading.
- *    Nobody looks again, except at an issue under point 2.
- * 2. `human_judgment` for a printed unit the model reads as one the field does
+ *    Nobody looks again, except at an issue under points 1 and 3.
+ * 3. `human_judgment` for a printed unit the model reads as one the field does
  *    not list (`unsupported_unit`): the amount and its unit are on the page,
  *    but the field has no rule that converts it, so a person decides what to do
  *    with the amount. The model may have misread a unit the field does list; a
  *    second reading does not check that yet.
- * 3. `processing` for everything else, including a missing unit and every
+ * 4. `processing` for everything else, including a missing unit and every
  *    issue of an observation that ended `failed`: the first reading may have
  *    been wrong about a value the document holds, so a second reading looks.
  *    A failed observation is never excluded: code could not show the page
@@ -277,6 +290,7 @@ export function issueKind(
   field: AdapterField | undefined,
   issues: readonly IssueDraft[],
 ): IssueKind {
+  if (issue.code === "source_artifact_unavailable") return "processing";
   if (issue.code === "unsupported_unit" && observation?.printed.unit != null)
     return "human_judgment";
   const rejected =
@@ -307,10 +321,37 @@ export function buildCheckedResult(input: {
   verification: ObservationVerification[];
   conversion: ConversionRecord[];
   pageText: PageTextResult;
+  /** The artifacts the method gave the model, as `verifyObservations` had them. */
+  sourceArtifacts: SourceArtifact[];
   lineage: CheckedResult["lineage"];
 }): CheckedResult {
   const { parsed, verification, conversion } = input;
   const { observations: candidates, evidence } = parsed.output;
+
+  // Each artifact once, the first of an ID kept.
+  const sourceArtifacts = input.sourceArtifacts.filter(
+    (a, index, all) => all.findIndex((other) => other.id === a.id) === index,
+  );
+  const located = assignSourceArtifacts(evidence, sourceArtifacts);
+  // The artifact a claim's citation was read from. A duplicated evidence ID
+  // cites no single record (see `verifyObservations`), so it has none.
+  const artifactOf = new Map<string, SourceArtifact | null>();
+  for (const e of located) {
+    const artifact = sourceArtifacts.find((a) => a.id === e.sourceArtifact);
+    artifactOf.set(e.id, artifactOf.has(e.id) ? null : (artifact ?? null));
+  }
+  /** A claim's check against its artifact, and so against the document. */
+  const claimOutcome = (
+    claimEvidence: CheckedObservation["claimEvidence"],
+    claim: string,
+    check: FieldOutcome,
+  ): ClaimOutcome => ({
+    sourceArtifact: check,
+    originalDocument: originalDocumentOutcome(
+      check,
+      artifactOf.get(claimEvidence[claim] ?? "") ?? null,
+    ),
+  });
 
   const groupIssues = checkGroups(
     candidates,
@@ -352,7 +393,11 @@ export function buildCheckedResult(input: {
       interpretation: c.interpretation,
       verification: {
         status,
-        fields,
+        fields: Object.fromEntries(
+          Object.entries(fields).flatMap(([claim, check]) =>
+            check ? [[claim, claimOutcome(c.claimEvidence, claim, check)]] : [],
+          ),
+        ),
         ruleVersion: `${VERIFY_RULE_VERSION}+${NORMALIZE_RULE_VERSION}`,
       },
     };
@@ -371,12 +416,13 @@ export function buildCheckedResult(input: {
     if (!o) continue;
     const { verification } = o;
     if (issue.field) {
-      const current = verification.fields[issue.field];
+      const current = verification.fields[issue.field]?.sourceArtifact;
       if (!current || SEVERITY[current.status] <= SEVERITY.inconclusive) {
-        verification.fields[issue.field] = {
-          status: "inconclusive",
-          issue: issue.code,
-        };
+        verification.fields[issue.field] = claimOutcome(
+          o.claimEvidence,
+          issue.field,
+          { status: "inconclusive", issue: issue.code },
+        );
       }
     }
     if (SEVERITY[verification.status] < SEVERITY.inconclusive)
@@ -409,7 +455,10 @@ export function buildCheckedResult(input: {
   const evidenceById = new Map(evidence.map((e) => [e.id, e]));
   for (const o of observations) {
     const evidenceId = o.claimEvidence.value;
-    if (o.verification.fields.value?.status === "verified" && evidenceId) {
+    if (
+      o.verification.fields.value?.sourceArtifact.status === "verified" &&
+      evidenceId
+    ) {
       const e = evidenceById.get(evidenceId);
       if (e) verifiedPages.add(e.page);
     }
@@ -434,7 +483,8 @@ export function buildCheckedResult(input: {
     source: toSourceRef(input.source),
     adapter: { id: input.adapter.id, version: input.adapter.version },
     observations,
-    evidence: evidence.map((e) => ({
+    sourceArtifacts,
+    evidence: located.map((e) => ({
       ...e,
       documentId: input.source.documentId,
       version: input.source.version,

@@ -22,6 +22,13 @@
  * - A scale has no citation of its own: the value's quote or, for a table cell, the
  *   header of its column has to print it (`scalePrinted`).
  *
+ * Before any of this, a citation has to come from one text or image the method
+ * gave the model (`assignSourceArtifacts`): when its page has none or several,
+ * every claim that cites it is inconclusive (`source_artifact_unavailable`). The
+ * unit of a notation or of a text value describes no amount, so its check does
+ * not apply (`not_applicable`). The quotes are checked against the page text,
+ * which is today the text of the page's one OCR artifact.
+ *
  * A claim that is not confirmed is inconclusive; only a value ends failed. Code
  * does mechanical checks on digits, punctuation and whitespace, as listed in
  * tests/pdf-extraction/fixtures/README.md. It knows no domain and reads no word
@@ -33,26 +40,38 @@ import type {
   FieldOutcome,
   FieldStatus,
   IssueDraft,
+  SourceArtifact,
 } from "./contracts";
 import { fieldById, READING_UNCLEAR } from "./contracts";
 import { checkInterpretation } from "./interpretation";
 import type { PageText } from "./page-text";
+import { assignSourceArtifacts } from "./provenance";
 import { occurs, quoteStarts, type TextMatch } from "./text-match";
 
-export const VERIFY_RULE_VERSION = "12";
+export const VERIFY_RULE_VERSION = "13";
 
 export interface ObservationVerification {
   observationId: string;
+  /** The worst outcome of its claims, `not_applicable` left out. */
   status: FieldStatus;
-  /** By claim: `value`, `unit` and each printed attribute. */
+  /**
+   * By claim: `value`, `unit` and each printed attribute, checked against the
+   * artifact their evidence was read from. `buildCheckedResult` adds the check
+   * against the original document.
+   */
   fields: Partial<Record<string, FieldOutcome>>;
   issues: IssueDraft[];
 }
 
 type Evidence = CandidateOutput["evidence"][number];
 
+// A claim whose check does not apply never makes an observation worse. A
+// claim's check against its artifact is never `not_checked`; it would rank
+// with `inconclusive`.
 const SEVERITY: Record<FieldStatus, number> = {
+  not_applicable: -1,
   verified: 0,
+  not_checked: 1,
   inconclusive: 1,
   failed: 2,
 };
@@ -294,14 +313,20 @@ export function verifyObservations(
   pages: Map<number, PageText>,
   textMatch: TextMatch,
   adapter: Pick<ExtractionAdapter, "fields" | "attributes">,
+  /** The artifacts the method gave the model. */
+  sourceArtifacts: SourceArtifact[],
 ): ObservationVerification[] {
   // The claims about a value's context, in the order they are checked.
   const context = ["unit", ...adapter.attributes.map(({ id }) => id)];
-  const evidence = new Map<string, Evidence | undefined>();
-  for (const ev of output.evidence) {
+  type Located = Evidence & { sourceArtifact: string | null };
+  const evidence = new Map<string, Located | undefined>();
+  for (const ev of assignSourceArtifacts(output.evidence, sourceArtifacts)) {
     // A duplicated ID does not identify a single record in the checked result.
     evidence.set(ev.id, evidence.has(ev.id) ? undefined : ev);
   }
+  // Code cannot tell which text such a citation was read from, so it checks
+  // nothing in it.
+  const unavailable = (ev: Located | undefined) => ev?.sourceArtifact === null;
   let issueCount = 0;
 
   return output.observations.map((obs, index) => {
@@ -332,34 +357,40 @@ export function verifyObservations(
         ? fail("number_not_in_quote")
         : inconclusive();
     const outcomes: ObservationVerification["fields"] = {
-      value: verifyValue(
-        ev,
-        ev && pages.get(ev.page),
-        prints,
-        absent,
-        amount,
-        textMatch,
-      ),
+      value: unavailable(ev)
+        ? inconclusive("source_artifact_unavailable")
+        : verifyValue(
+            ev,
+            ev && pages.get(ev.page),
+            prints,
+            absent,
+            amount,
+            textMatch,
+          ),
     };
     const valueVerified = outcomes.value?.status === "verified";
 
     for (const field of context) {
       const claim = obs.printed[field] ?? null;
       if (claim === null) continue;
-      // A notation has no unit, and a unit the model cannot tell stays
-      // inconclusive. A missing reading is flagged by `checkInterpretation`.
-      // Without a verified value there is nothing for a claim to describe.
+      // Only an amount has a unit: a notation or a text value has none to check.
+      if (field === "unit" && !amount) {
+        outcomes[field] = { status: "not_applicable" };
+        continue;
+      }
+      const cited = evidence.get(obs.claimEvidence[field] ?? "");
+      if (unavailable(cited)) {
+        outcomes[field] = inconclusive("source_artifact_unavailable");
+        continue;
+      }
+      // A unit the model cannot tell stays inconclusive. A missing reading is
+      // flagged by `checkInterpretation`. Without a verified value there is
+      // nothing for a claim to describe.
       const open =
-        !valueVerified ||
-        (field === "unit" && (notation || unitReading === READING_UNCLEAR));
+        !valueVerified || (field === "unit" && unitReading === READING_UNCLEAR);
       outcomes[field] = open
         ? inconclusive()
-        : verifyClaim(
-            claim,
-            evidence.get(obs.claimEvidence[field] ?? ""),
-            pages,
-            textMatch,
-          );
+        : verifyClaim(claim, cited, pages, textMatch);
     }
 
     const issues: IssueDraft[] = [];

@@ -40,6 +40,7 @@ import {
   signReading,
   unitReading,
 } from "./fixtures/interpretations";
+import { withOcrArtifacts } from "./fixtures/page-text";
 
 const HASH = "1951bd47f20ac9e05619b0f27a487ce41710c456c3a95172b3b2178855235366";
 const FIXTURES = path.join(process.cwd(), "tests/pdf-extraction/fixtures");
@@ -78,6 +79,7 @@ function run(
     pt.pages,
     defaultTextMatch,
     adapter,
+    pt.sourceArtifacts,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
@@ -88,6 +90,7 @@ function run(
     verification,
     conversion,
     pageText: pt,
+    sourceArtifacts: pt.sourceArtifacts,
     lineage,
   });
 }
@@ -298,7 +301,7 @@ describe("checked evidence for a single observation", () => {
         reading(["per_unit"]),
       );
       const [observation] = result.observations;
-      expect(observation.verification.fields.value).toEqual({
+      expect(observation.verification.fields.value?.sourceArtifact).toEqual({
         status: "failed",
         issue: "quote_not_on_page",
       });
@@ -343,10 +346,12 @@ describe("checked evidence for a single observation", () => {
         thousands,
       );
       expect(verification.fields).toMatchObject({
-        value: { status: "verified", method: "exact_text" },
-        unit: { status: "verified", method: "in_quote" },
-        year: { status: "verified", method: "in_quote" },
-        rowLabel: { status: "verified", method: "in_quote" },
+        value: { sourceArtifact: { status: "verified", method: "exact_text" } },
+        unit: { sourceArtifact: { status: "verified", method: "in_quote" } },
+        year: { sourceArtifact: { status: "verified", method: "in_quote" } },
+        rowLabel: {
+          sourceArtifact: { status: "verified", method: "in_quote" },
+        },
       });
       expect(normalized).toMatchObject({ value: "1200000", unit: "t_CO2e" });
     });
@@ -364,7 +369,7 @@ describe("checked evidence for a single observation", () => {
         [{ id: "caption", page: 1, kind: "text", quote: caption }],
         thousands,
       );
-      expect(verification.fields.value).toEqual({
+      expect(verification.fields.value?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_unsupported",
       });
@@ -401,11 +406,11 @@ describe("checked evidence for a single observation", () => {
       ["Removals were −1,200 tCO2e.", "-1,200", "1200", "-1200"],
     ])("stores %j printed as %j", (quote, value, number, stored) => {
       const { verification, normalized } = amount(quote, value, number);
-      expect(verification.fields.value).toEqual({
+      expect(verification.fields.value?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_text",
       });
-      expect(verification.fields.unit).toEqual({
+      expect(verification.fields.unit?.sourceArtifact).toEqual({
         status: "verified",
         method: "in_quote",
       });
@@ -429,10 +434,12 @@ describe("checked evidence for a single observation", () => {
       "stores nothing for %j printed as %j and read as %j",
       (quote, value, number, outcome, unitVerified) => {
         const observation = amount(quote, value, number);
-        expect(observation.verification.fields.value).toEqual(outcome);
-        expect(observation.verification.fields.unit?.status).toBe(
-          unitVerified ? "verified" : "inconclusive",
+        expect(observation.verification.fields.value?.sourceArtifact).toEqual(
+          outcome,
         );
+        expect(
+          observation.verification.fields.unit?.sourceArtifact.status,
+        ).toBe(unitVerified ? "verified" : "inconclusive");
         expect(observation.parsed).toBeNull();
         expect(observation.normalized).toBeNull();
       },
@@ -449,8 +456,12 @@ describe("checked evidence for a single observation", () => {
         stored: string,
       ) => {
         const { verification, normalized } = amount(quote, value, number);
-        expect(verification.fields.value?.status).toBe("verified");
-        expect(verification.fields.unit?.status).toBe("verified");
+        expect(verification.fields.value?.sourceArtifact.status).toBe(
+          "verified",
+        );
+        expect(verification.fields.unit?.sourceArtifact.status).toBe(
+          "verified",
+        );
         expect(normalized?.value).toBe(stored);
       };
 
@@ -508,8 +519,10 @@ describe("checked evidence for a single observation", () => {
           header,
           { ...AFFIRMED_AMOUNT, number: "1200" },
         );
-        expect(verification.fields.value?.status).toBe("verified");
-        expect(verification.fields.unit).toEqual({
+        expect(verification.fields.value?.sourceArtifact.status).toBe(
+          "verified",
+        );
+        expect(verification.fields.unit?.sourceArtifact).toEqual({
           status: "verified",
           method: "column_header",
         });
@@ -576,8 +589,12 @@ describe("checked evidence for a single observation", () => {
         { value: "1,200", scale: "k" },
         { multiplier: 1000 },
       );
-      expect(observation.verification.fields.value?.status).toBe("verified");
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized).toEqual(
         expect.objectContaining({ value: "1200000", unit: "t_CO2e" }),
       );
@@ -590,8 +607,12 @@ describe("checked evidence for a single observation", () => {
         { value: "196,407" },
         { sign: "negative" },
       );
-      expect(observation.verification.fields.value?.status).toBe("verified");
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe("-196407");
     });
   });
@@ -670,7 +691,7 @@ describe("checked evidence for a single observation", () => {
       ["a unit only another field lists", "MWh", twoConversions],
     ])("stores nothing for %s", (_what, reading, adapter) => {
       const observation = sentence(reading, adapter);
-      expect(observation.verification.fields.unit).toEqual({
+      expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "unsupported_unit",
       });
@@ -720,8 +741,12 @@ describe("checked evidence for a single observation", () => {
         { scope: "cell", ...(unit ? { unit } : {}) },
         otherEvidence,
       );
-      expect(observation.verification.fields.value?.status).toBe("verified");
-      expect(observation.verification.fields.unit?.status).toBe("inconclusive");
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "inconclusive",
+      );
       expect(observation.normalized).toBeNull();
     },
   );
@@ -758,7 +783,7 @@ describe("checked evidence for a single observation", () => {
     const observation = table("1.25", {}, { scope: "cell", unit: "unit" }, [
       unit,
     ]);
-    expect(observation.verification.fields.unit).toEqual({
+    expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
       status: "verified",
       method,
     });
@@ -807,7 +832,7 @@ describe("checked evidence for a single observation", () => {
     "takes tCO2e from the header for %s when the model reads that one",
     (cell) => {
       const observation = table(cell);
-      expect(observation.verification.fields.unit).toEqual({
+      expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
         status: "verified",
         method: "column_header",
       });
@@ -820,7 +845,7 @@ describe("checked evidence for a single observation", () => {
     "takes tCO2e from the cell %s, which prints it",
     (cell) => {
       const observation = table(cell);
-      expect(observation.verification.fields.unit).toEqual({
+      expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_cell",
       });
@@ -848,8 +873,10 @@ describe("checked evidence for a single observation", () => {
       undefined,
       { ...AFFIRMED_AMOUNT, sign: "negative", number: "1250.50" },
     );
-    expect(observation.verification.fields.value?.status).toBe("verified");
-    expect(observation.verification.fields.unit).toEqual({
+    expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_cell",
     });
@@ -893,7 +920,7 @@ describe("checked evidence for a single observation", () => {
     ],
   ])("verifies the year 2022 that %j prints and stores %s", (quote, value) => {
     const observation = prose(quote, value);
-    expect(observation.verification.fields.year).toEqual({
+    expect(observation.verification.fields.year?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -908,8 +935,12 @@ describe("checked evidence for a single observation", () => {
     "stores the amount next to a second quantity when the model claims no year in %s",
     (quote) => {
       const observation = prose(quote, "1.25", AFFIRMED_AMOUNT, null);
-      expect(observation.verification.fields.year).toBeUndefined();
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(
+        observation.verification.fields.year?.sourceArtifact,
+      ).toBeUndefined();
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
@@ -926,7 +957,7 @@ describe("checked evidence for a single observation", () => {
         [],
         reading(["per_unit"]),
       );
-      expect(observation.verification.fields.value).toEqual({
+      expect(observation.verification.fields.value?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -944,7 +975,9 @@ describe("checked evidence for a single observation", () => {
         {},
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
@@ -959,7 +992,9 @@ describe("checked evidence for a single observation", () => {
         [],
         columnHeader,
       );
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
@@ -985,12 +1020,14 @@ describe("checked evidence for a single observation", () => {
         ],
       );
       if (variant === "different page") {
-        expect(observation.verification.fields.unit?.status).toBe(
-          "inconclusive",
-        );
+        expect(
+          observation.verification.fields.unit?.sourceArtifact.status,
+        ).toBe("inconclusive");
         expect(observation.normalized).toBeNull();
       } else {
-        expect(observation.verification.fields.unit?.status).toBe("verified");
+        expect(
+          observation.verification.fields.unit?.sourceArtifact.status,
+        ).toBe("verified");
         expect(observation.claimEvidence.unit).toBe("unit");
         expect(observation.normalized?.value).toBe("1.25");
       }
@@ -1031,8 +1068,10 @@ describe("checked evidence for a single observation", () => {
         [],
         { ...AFFIRMED_AMOUNT, number: "1.2", multiplier: 1_000_000 },
       );
-      expect(observation.verification.fields.value?.status).toBe("verified");
-      expect(observation.verification.fields.unit).toEqual({
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
+      expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
         status: "verified",
         method: "in_quote",
       });
@@ -1152,7 +1191,7 @@ describe("checked evidence for a single observation", () => {
       { unit: "tCO2e", scale: "thousand" },
       1000,
     );
-    expect(observation.verification.fields.value).toEqual({
+    expect(observation.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_unsupported",
     });
@@ -1186,7 +1225,7 @@ describe("checked evidence for a single observation", () => {
         { value, unit },
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.verification.fields.value).toEqual({
+      expect(observation.verification.fields.value?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_text",
       });
@@ -1213,7 +1252,9 @@ describe("checked evidence for a single observation", () => {
         [],
         { ...AFFIRMED_AMOUNT, quantity, multiplier: 1_000_000 },
       );
-      expect(observation.verification.fields.value).toEqual(value);
+      expect(observation.verification.fields.value?.sourceArtifact).toEqual(
+        value,
+      );
       expect(observation.normalized?.value).toBe(stored);
     },
   );
@@ -1228,7 +1269,9 @@ describe("checked evidence for a single observation", () => {
         [],
         columnHeader,
       );
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe(normalized);
     },
   );
@@ -1247,7 +1290,7 @@ describe("checked evidence for a single observation", () => {
       [],
       columnHeader,
     );
-    expect(observation.verification.fields.unit).toEqual({
+    expect(observation.verification.fields.unit?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_cell",
     });
@@ -1262,7 +1305,9 @@ describe("checked evidence for a single observation", () => {
       [],
       "Scope 1",
     );
-    expect(observation.verification.fields.unit?.status).toBe("inconclusive");
+    expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+      "inconclusive",
+    );
     expect(observation.normalized).toBeNull();
   });
 
@@ -1322,7 +1367,9 @@ describe("checked evidence for a single observation", () => {
         { unit: "unit", scope: "sentence" },
         [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
       );
-      expect(observation.verification.fields.unit?.status).toBe(status);
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        status,
+      );
       expect(observation.normalized?.value).toBe(
         status === "verified" ? "1.25" : undefined,
       );
@@ -1353,8 +1400,12 @@ describe("checked evidence for a single observation", () => {
       { unit: "unit", scope: "sentence", year: "sentence" },
       [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
     );
-    expect(observation.verification.fields.year?.status).toBe("verified");
-    expect(observation.verification.fields.unit?.status).toBe("verified");
+    expect(observation.verification.fields.year?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(observation.normalized?.value).toBe("1.25");
   });
 
@@ -1375,8 +1426,12 @@ describe("checked evidence for a single observation", () => {
         { id: "year", page: 1, kind: "text", quote: "1.25 tCO2e in 2022." },
       ],
     );
-    expect(observation.verification.fields.scope?.status).toBe("verified");
-    expect(observation.verification.fields.year?.status).toBe("verified");
+    expect(observation.verification.fields.scope?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(observation.verification.fields.year?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(observation.claimEvidence).toMatchObject({
       scope: "scope",
       year: "year",
@@ -1404,7 +1459,7 @@ describe("checked evidence for a single observation", () => {
         [{ id: "unit", page: 1, kind: "text", quote: unitQuote }],
         reading(quantity, "reporting"),
       );
-      expect(observation.verification.fields.value?.status).toBe(
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
         "inconclusive",
       );
       expect(observation.normalized).toBeNull();
@@ -1423,18 +1478,26 @@ describe("checked evidence for a single observation", () => {
         [],
         reading(["absolute"], "reporting"),
       );
-      expect(observation.verification.fields.value?.status).toBe("verified");
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe("1.25");
     },
   );
 
   it("stores an upper bound and a range endpoint the model reads as absolute", () => {
     const bound = prose("Scope 1 emissions were <1.25 tCO2e in 2022.", "1.25");
-    expect(bound.verification.fields.value?.status).toBe("verified");
+    expect(bound.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(bound.normalized?.value).toBe("1.25");
     const interval = table("1.25–1.50");
-    expect(interval.verification.fields.value?.status).toBe("verified");
-    expect(interval.verification.fields.unit?.status).toBe("verified");
+    expect(interval.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(interval.verification.fields.unit?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(interval.normalized?.value).toBe("1.25");
   });
 
@@ -1448,7 +1511,9 @@ describe("checked evidence for a single observation", () => {
         {},
         { scope: "sentence", unit: "sentence" },
       );
-      expect(observation.verification.fields.unit?.status).toBe("verified");
+      expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(observation.normalized?.value).toBe("1.25");
       expect(
         table(
@@ -1472,7 +1537,7 @@ describe("checked evidence for a single observation", () => {
         "1.25",
         reading(["absolute"], "other"),
       );
-      expect(observation.verification.fields.year).toEqual({
+      expect(observation.verification.fields.year?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -1486,14 +1551,16 @@ describe("checked evidence for a single observation", () => {
       "Scope 1 emissions were 1.25 tCO2e according to the report published in 2022.",
       "1.25",
     );
-    expect(observation.verification.fields.year?.status).toBe("verified");
+    expect(observation.verification.fields.year?.sourceArtifact.status).toBe(
+      "verified",
+    );
   });
 
   it("records the verification rule version", () => {
     expect(
       prose("In 2022, Scope 1 emissions were 1.25 tCO2e.", "1.25").verification
         .ruleVersion,
-    ).toBe("12+4");
+    ).toBe("13+4");
   });
 
   // The model reads the whole printed label as combined, in any language.
@@ -1511,7 +1578,9 @@ describe("checked evidence for a single observation", () => {
       { scope: "sentence", unit: "sentence" },
     );
     expect(checked.interpretation.readings?.scope).toBe("combined");
-    expect(checked.verification.fields.scope?.status).toBe("inconclusive");
+    expect(checked.verification.fields.scope?.sourceArtifact.status).toBe(
+      "inconclusive",
+    );
     expect(checked.normalized?.value).toBe("1.25");
   });
 
@@ -1525,7 +1594,9 @@ describe("checked evidence for a single observation", () => {
       {},
       { scope: "sentence", unit: "sentence" },
     );
-    expect(observation.verification.fields.scope?.status).toBe("verified");
+    expect(observation.verification.fields.scope?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(observation.normalized?.value).toBe("1.25");
   });
 
@@ -1537,8 +1608,10 @@ describe("checked evidence for a single observation", () => {
       { scope: "Scope 1+2" },
       { scope: "sentence", unit: "sentence" },
     );
-    expect(observation.verification.fields.unit?.status).toBe("verified");
-    expect(observation.verification.fields.scope?.issue).toBe(
+    expect(observation.verification.fields.unit?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(observation.verification.fields.scope?.sourceArtifact.issue).toBe(
       "ghgi.scope_unresolved",
     );
     expect(observation.normalized?.value).toBe("1.25");
@@ -1554,8 +1627,10 @@ describe("checked evidence for a single observation", () => {
     (scope, quote) => {
       const result = scoped(scope, quote);
       const [observation] = result.observations;
-      expect(observation.verification.fields.value?.status).toBe("verified");
-      expect(observation.verification.fields.scope).toEqual({
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
+      expect(observation.verification.fields.scope?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "ghgi.scope_unresolved",
       });
@@ -1591,7 +1666,9 @@ describe("checked evidence for a single observation", () => {
       ...ghgiAdapter,
       checks: [],
     });
-    expect(result.observations[0].verification.fields.scope).toBeUndefined();
+    expect(
+      result.observations[0].verification.fields.scope?.sourceArtifact,
+    ).toBeUndefined();
     expect(result.issues.filter((i) => i.field === "scope")).toEqual([]);
   });
 
@@ -1623,7 +1700,7 @@ describe("checked evidence for a single observation", () => {
       { ...ghgiAdapter, checks: [flagValue] },
     );
     const [observation] = result.observations;
-    expect(observation.verification.fields.value).toEqual({
+    expect(observation.verification.fields.value?.sourceArtifact).toEqual({
       status: "failed",
       issue: "number_not_in_quote",
     });
@@ -1681,7 +1758,7 @@ describe("checked evidence for a single observation", () => {
         [],
         reading(quantity),
       );
-      expect(observation.verification.fields.value?.status).toBe(
+      expect(observation.verification.fields.value?.sourceArtifact.status).toBe(
         "inconclusive",
       );
       expect(observation.normalized).toBeNull();
@@ -1703,7 +1780,7 @@ describe("checked evidence for a single observation", () => {
         {},
         { unit: "sentence" },
       );
-      expect(observation.verification.fields.value).toEqual({
+      expect(observation.verification.fields.value?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_text",
       });
@@ -1795,7 +1872,9 @@ describe("pipeline", () => {
     const residential = result.observations.find((o) =>
       o.printed.rowLabel?.includes("Residential"),
     )!;
-    expect(residential.verification.fields.value?.status).toBe("verified");
+    expect(residential.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(residential.normalized).toEqual({
       value: "1200.5",
       unit: "t_CO2e",
@@ -1816,7 +1895,7 @@ describe("pipeline", () => {
     const commercial = result.observations.find((o) =>
       o.printed.rowLabel?.includes("Commercial"),
     )!;
-    expect(commercial.verification.fields.scope).toEqual({
+    expect(commercial.verification.fields.scope?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "ghgi.scope_unresolved",
     });
@@ -1993,7 +2072,7 @@ describe("pipeline", () => {
     const saved = clone(sampleResponse);
     const data = saved.envelope.data as CandidateOutput;
     data.observations = [data.observations[1]];
-    const pt: PageTextResult = {
+    const pt: PageTextResult = withOcrArtifacts({
       ...pageText,
       pages: new Map(
         [...pageText.pages].map(([n, p]) => [
@@ -2001,7 +2080,7 @@ describe("pipeline", () => {
           { ...p, text: p.text.replace("850.2", "805.2") },
         ]),
       ),
-    };
+    });
     const result = run(saved, pt);
     expect(result.observations[0].printed.value).toBe("850.2");
     expect(result.observations[0].verification.status).toBe("failed");
@@ -2197,11 +2276,12 @@ describe("pipeline", () => {
         },
       },
     });
-    const onPage = (text: string): PageTextResult => ({
-      pages: new Map([[1, { page: 1, text, tables: [] }]]),
-      documentPages: 1,
-      producer: "test",
-    });
+    const onPage = (text: string): PageTextResult =>
+      withOcrArtifacts({
+        pages: new Map([[1, { page: 1, text, tables: [] }]]),
+        documentPages: 1,
+        producer: "test",
+      });
     // The real two-field test adapter comes later; this one keeps the GHGI
     // schema, prompt and scope notation but its field converts nothing.
     const { conversion: _conversion, ...ghgiField } = ghgiAdapter.fields[0];
@@ -2217,7 +2297,9 @@ describe("pipeline", () => {
         onPage(quote),
       );
       const o = result.observations[0];
-      expect(o.verification.fields.unit?.status).toBe("verified");
+      expect(o.verification.fields.unit?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(o.parsed).toEqual({
         value: "100000",
         unit: "kg_CO2e",
@@ -2243,7 +2325,9 @@ describe("pipeline", () => {
         unit: null,
       });
       expect(o.normalized).toBeNull();
-      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(result.issues).toEqual([]);
     });
 
@@ -2251,7 +2335,7 @@ describe("pipeline", () => {
       const quote = "Scope 1 emissions: 125,000";
       const o = run(scopeRow("125,000", null, quote), onPage(quote))
         .observations[0];
-      expect(o.verification.fields.unit).toEqual({
+      expect(o.verification.fields.unit?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "unsupported_unit",
       });
@@ -2272,8 +2356,10 @@ describe("pipeline", () => {
           unconverted,
         );
         const o = result.observations[0];
-        expect(o.verification.fields.value?.status).toBe("verified");
-        expect(o.verification.fields.unit).toEqual(outcome);
+        expect(o.verification.fields.value?.sourceArtifact.status).toBe(
+          "verified",
+        );
+        expect(o.verification.fields.unit?.sourceArtifact).toEqual(outcome);
         expect(o.verification.status).toBe(outcome.status);
         expect(o.parsed).toEqual({
           value: "125000",
@@ -2291,7 +2377,7 @@ describe("pipeline", () => {
     observation.interpretation.unit = null;
     const result = run(saved);
     const first = result.observations[0];
-    expect(first.verification.fields.unit).toEqual({
+    expect(first.verification.fields.unit?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "unsupported_unit",
     });
@@ -2364,11 +2450,12 @@ describe("pipeline", () => {
         },
       },
     });
-    const textPage = (text: string): PageTextResult => ({
-      pages: new Map([[1, { page: 1, text, tables: [] }]]),
-      documentPages: 1,
-      producer: "test",
-    });
+    const textPage = (text: string): PageTextResult =>
+      withOcrArtifacts({
+        pages: new Map([[1, { page: 1, text, tables: [] }]]),
+        documentPages: 1,
+        producer: "test",
+      });
 
     it("does not convert and adds no issue", () => {
       const parsed = parseCandidates(
@@ -2376,11 +2463,13 @@ describe("pipeline", () => {
         singleRow("1200.5", "tCO2e", "Residential buildings 1200.5 tCO2e")
           .envelope.data,
       );
+      const page = textPage("Residential buildings 1200.5 tCO2e");
       const verification = verifyObservations(
         parsed.output,
-        textPage("Residential buildings 1200.5 tCO2e").pages,
+        page.pages,
         defaultTextMatch,
         ghgiAdapter,
+        page.sourceArtifacts,
       ).map((v) => ({
         ...v,
         fields: { ...v.fields, unit: { status: "inconclusive" as const } },
@@ -2448,11 +2537,11 @@ describe("adapter check issues reach the status (R26)", () => {
       },
     },
   };
-  const pt: PageTextResult = {
+  const pt: PageTextResult = withOcrArtifacts({
     pages: new Map([[1, { page: 1, text, tables: [] }]]),
     documentPages: 1,
     producer: "test",
-  };
+  });
 
   it("flags the unknown reference field and the mismatched total", () => {
     const result = run(saved, pt);
@@ -2464,14 +2553,18 @@ describe("adapter check issues reach the status (R26)", () => {
       ]),
     );
     expect(total.verification.status).toBe("inconclusive");
-    expect(total.verification.fields.value?.status).toBe("verified");
-    expect(total.verification.fields.unit?.status).toBe("verified");
-    expect(unknown.verification.fields.reference).toEqual({
+    expect(total.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(total.verification.fields.unit?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(unknown.verification.fields.reference?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "ghgi.unknown_reference",
     });
     expect(unknown.verification.status).toBe("inconclusive");
-    expect(known.verification.fields.reference).toEqual({
+    expect(known.verification.fields.reference?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -2495,25 +2588,27 @@ describe("a reported notation instead of a number", () => {
     unit?: string | null;
     scope?: string | null;
   }
-  const tablePage = (rows: Array<[string, string]>): PageTextResult => ({
-    pages: new Map([
-      [
-        1,
-        {
-          page: 1,
-          text: "...",
-          tables: [{ id: "t1", headers: ["Sector", HEADER], rows }],
-        },
-      ],
-    ]),
-    documentPages: 1,
-    producer: "test",
-  });
-  const prosePage = (text: string): PageTextResult => ({
-    pages: new Map([[1, { page: 1, text, tables: [] }]]),
-    documentPages: 1,
-    producer: "test",
-  });
+  const tablePage = (rows: Array<[string, string]>): PageTextResult =>
+    withOcrArtifacts({
+      pages: new Map([
+        [
+          1,
+          {
+            page: 1,
+            text: "...",
+            tables: [{ id: "t1", headers: ["Sector", HEADER], rows }],
+          },
+        ],
+      ]),
+      documentPages: 1,
+      producer: "test",
+    });
+  const prosePage = (text: string): PageTextResult =>
+    withOcrArtifacts({
+      pages: new Map([[1, { page: 1, text, tables: [] }]]),
+      documentPages: 1,
+      producer: "test",
+    });
   const candidates = (rows: Row[]): CandidateOutput => ({
     observations: rows.map((row, i) => ({
       fieldId: FIELD,
@@ -2613,7 +2708,9 @@ describe("a reported notation instead of a number", () => {
       [{ value: "NO", valueKind: "notation", quote: "Waste: 850.2 tCO2e" }],
       prosePage("Waste: 850.2 tCO2e"),
     );
-    expect(result.observations[0].verification.fields.value).toEqual({
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "failed",
       issue: "number_not_in_quote",
     });
@@ -2637,7 +2734,7 @@ describe("a reported notation instead of a number", () => {
     );
     for (const result of [table, prose]) {
       const [o] = result.observations;
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "visual_review_required",
       });
@@ -2804,7 +2901,11 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       });
     });
 
-    /** The sample rows without their row labels: each verifies on page 1. */
+    /**
+     * The sample rows without their row labels: each verifies on page 1. A
+     * row on the wrong page cites page 2, an annex that prints none of them;
+     * the field is searched on both pages.
+     */
     const sampleRows = (
       count: number,
       wrongPage: (index: number) => boolean,
@@ -2824,7 +2925,16 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
       data.evidence = data.evidence
         .slice(0, count)
         .map((e, index) => (wrongPage(index) ? { ...e, page: 2 } : e));
-      return run(saved);
+      data.pagesReviewed = [{ fieldId: "ghgi.emissions_cell", pages: [1, 2] }];
+      const withAnnex = withOcrArtifacts({
+        ...pageText,
+        pages: new Map([
+          ...pageText.pages,
+          [2, { page: 2, text: "Annex", tables: [] }],
+        ]),
+        documentPages: 2,
+      });
+      return run(saved, withAnnex);
     };
 
     it("asks for processing when every observation cites the wrong page", () => {
@@ -2933,9 +3043,9 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
         { value },
         { ...AFFIRMED_AMOUNT, ...reading },
       );
-      expect(result.observations[0].verification.fields.value?.status).toBe(
-        "inconclusive",
-      );
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact.status,
+      ).toBe("inconclusive");
       expect(kinds(result)).toEqual([
         ["interpretation_flagged", "value", "excluded"],
       ]);
@@ -3152,9 +3262,9 @@ describe("who resolves an issue: its kind, reviewRequired and processingRequired
   describe("every other unproven claim needs more processing", () => {
     it("gives a scope that its citation does not print the kind processing", () => {
       const result = scope2Cell({ scope: "Scope 1" });
-      expect(result.observations[0].verification.fields.scope?.status).toBe(
-        "inconclusive",
-      );
+      expect(
+        result.observations[0].verification.fields.scope?.sourceArtifact.status,
+      ).toBe("inconclusive");
       expect(kinds(result)).toEqual([
         ["visual_review_required", "scope", "processing"],
       ]);
@@ -3328,7 +3438,9 @@ describe("componentOf", () => {
     expect(invalid(result)[0].field).toBeUndefined();
     const [, second] = result.observations;
     expect(second.verification.status).toBe("inconclusive");
-    expect(second.verification.fields.value?.status).toBe("verified");
+    expect(second.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
     expect(statuses(result).filter((_, index) => index !== 1)).toEqual(
       statuses(baseline).filter((_, index) => index !== 1),
     );
@@ -3466,8 +3578,8 @@ describe("a table with several years", () => {
     expect(
       result.observations.map((o) => [
         o.printed.year,
-        o.verification.fields.value?.status,
-        o.verification.fields.year?.status,
+        o.verification.fields.value?.sourceArtifact.status,
+        o.verification.fields.year?.sourceArtifact.status,
       ]),
     ).toEqual([
       ["2020", "verified", "verified"],

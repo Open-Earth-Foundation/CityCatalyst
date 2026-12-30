@@ -21,6 +21,7 @@ import type {
   Interpretation,
 } from "@/backend/pdf-extraction/contracts";
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
+import { withOcrArtifacts } from "./fixtures/page-text";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 export const LANGS = ["en", "pt", "es"] as const;
@@ -103,11 +104,11 @@ export function observationVerdict(
         },
       ]
     : [];
-  const page: PageTextResult = {
+  const page: PageTextResult = withOcrArtifacts({
     pages: new Map([[1, { page: 1, text: c.pageText, tables }]]),
     documentPages: 1,
     producer: "test",
-  };
+  });
   const candidates: CandidateOutput = {
     observations: [{ ...c.candidate, interpretation }],
     evidence: [
@@ -130,6 +131,7 @@ export function observationVerdict(
     page.pages,
     defaultTextMatch,
     evalAdapter,
+    page.sourceArtifacts,
   );
   const result = buildCheckedResult({
     runId: "run-1",
@@ -139,6 +141,7 @@ export function observationVerdict(
     verification,
     conversion: convertObservations(parsed, verification, evalAdapter),
     pageText: page,
+    sourceArtifacts: page.sourceArtifacts,
     lineage: {
       rawOutputRef: "extraction:run-1:1",
       verificationRef: "verification:run-1:1",

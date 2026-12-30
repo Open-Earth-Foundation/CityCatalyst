@@ -6,9 +6,15 @@ export const CONTRACT_VERSION = "1";
 /**
  * What code established about a claim or an observation. `inconclusive`: code
  * could not establish whether the page supports it; the `kind` of its issue
- * says who resolves it.
+ * says who resolves it. `not_checked`: the check did not run (the check of a
+ * claim against the original document when the model read OCR, until a second
+ * reading exists). `not_applicable`: the check does not apply (the unit of a
+ * notation or of a text value). An observation is neither: its status is the
+ * worst `sourceArtifact` outcome of its claims, `not_applicable` left out, and
+ * a `sourceArtifact` outcome is never `not_checked`.
  */
-export type FieldStatus = "verified" | "inconclusive" | "failed";
+export type FieldStatus =
+  "verified" | "inconclusive" | "failed" | "not_checked" | "not_applicable";
 type CoreIssueCode =
   | "quote_not_on_page"
   | "number_not_in_quote"
@@ -16,7 +22,8 @@ type CoreIssueCode =
   | "visual_review_required"
   | "interpretation_flagged"
   | "interpretation_unsupported"
-  | "invalid_component";
+  | "invalid_component"
+  | "source_artifact_unavailable";
 /** A check of an adapter prefixes its codes: "ghgi.scope_unresolved". */
 export type IssueCode = CoreIssueCode | `${string}.${string}`;
 export type JobStatus = "queued" | "running" | "completed" | "failed";
@@ -382,16 +389,59 @@ export function toSourceRef(source: SourceRef): SourceRef {
   return { documentId: source.documentId, version: source.version };
 }
 
+/**
+ * What a source artifact is: the PDF's own text, the text OCR read, an OCR
+ * text a model corrected, or an image of the page.
+ */
+export type SourceArtifactType =
+  "native_text" | "ocr" | "ocr_corrected" | "page_image";
+
+/**
+ * One text or image of one page that a run gave to a model. The method lists
+ * them; the model never fills provenance, since it does not know which file a
+ * text came from. Its `id` is unique in the run.
+ */
+export interface SourceArtifact {
+  id: string;
+  type: SourceArtifactType;
+  /** 1-based physical page. */
+  page: number;
+  /** The tool and version that made it. */
+  producer: string;
+  /** SHA-256 of the content, in hex. */
+  contentHash: string;
+  /** The artifact a corrected text came from. */
+  derivedFrom?: string;
+  /** Where the stored content is, once it is stored. */
+  storageRef?: string;
+}
+
 export interface FieldOutcome {
   status: FieldStatus;
+  /**
+   * `same_artifact`: the check against the document copies the check against
+   * the artifact, which is the document's own text or an image of its page.
+   */
   method?:
     | "exact_text"
     | "normalized_text"
     | "exact_cell"
     | "column_header"
     | "row_label"
-    | "in_quote";
+    | "in_quote"
+    | "same_artifact";
   issue?: IssueCode;
+}
+
+/**
+ * The two checks of a claim. `sourceArtifact`: against the text the evidence
+ * was read from, as `verifyObservations` and the checks after it leave it.
+ * `originalDocument`: against the document itself (`originalDocumentOutcome`
+ * in provenance.ts).
+ */
+export interface ClaimOutcome {
+  sourceArtifact: FieldOutcome;
+  originalDocument: FieldOutcome;
 }
 
 /**
@@ -400,7 +450,7 @@ export interface FieldOutcome {
  * unit as one the field does not list (`unsupported_unit`; whether a second
  * reading looks first is decided in PR 3). `processing`: more processing can
  * resolve it (a second independent reading, a visual check of a table, another
- * search).
+ * search, the text of a source artifact loaded again).
  * `excluded`: nobody looks again; the model read the value clearly, the field
  * does not accept that reading and code has no reason to doubt it, so the
  * observation is left out. `issueKind` in pipeline.ts decides it.
@@ -463,9 +513,10 @@ export interface CheckedObservation {
    */
   interpretation: Interpretation;
   verification: {
+    /** The worst `sourceArtifact` outcome of its claims, `not_applicable` left out. */
     status: FieldStatus;
     /** By claim: `value`, `unit` and each attribute. */
-    fields: Partial<Record<string, FieldOutcome>>;
+    fields: Partial<Record<string, ClaimOutcome>>;
     ruleVersion: string;
   };
 }
@@ -505,10 +556,17 @@ export interface CheckedResult {
   source: SourceRef;
   adapter: { id: string; version: string };
   observations: CheckedObservation[];
+  /** The artifacts the method gave the model, each once. */
+  sourceArtifacts: SourceArtifact[];
+  /**
+   * `sourceArtifact`: the artifact it was read from; null when its page has
+   * none or several (`assignSourceArtifacts` in provenance.ts).
+   */
   evidence: Array<
     CandidateOutput["evidence"][number] & {
       documentId: string;
       version: number;
+      sourceArtifact: string | null;
     }
   >;
   coverage: {
@@ -609,6 +667,8 @@ export interface ExtractionMethodInput {
   adapter: { id: string; version: string };
   scope: ExtractionRequest["scope"];
   context: unknown;
+  /** The texts and images the run prepared: today the OCR text of each page. */
+  sourceArtifacts: SourceArtifact[];
 }
 
 export type MethodCheckpoint = Record<string, unknown>;
@@ -625,6 +685,8 @@ export type ExtractionStep =
       state: "complete";
       rawOutput: unknown;
       candidates: unknown;
+      /** The ones of `ExtractionMethodInput.sourceArtifacts` the method gave the model. */
+      sourceArtifacts: SourceArtifact[];
       usage: {
         model: string | null;
         promptTokens: number;

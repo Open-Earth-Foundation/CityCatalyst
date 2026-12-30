@@ -24,15 +24,17 @@ import {
   forTwoFields,
   numberReading,
 } from "./fixtures/interpretations";
+import { withOcrArtifacts } from "./fixtures/page-text";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 type Observation = CandidateOutput["observations"][number];
 
-const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult => ({
-  pages: new Map([[1, { page: 1, text, tables }]]),
-  documentPages: 1,
-  producer: "test",
-});
+const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult =>
+  withOcrArtifacts({
+    pages: new Map([[1, { page: 1, text, tables }]]),
+    documentPages: 1,
+    producer: "test",
+  });
 
 /**
  * One observation through the pipeline. An amount whose interpretation gives no
@@ -75,6 +77,7 @@ function run(
     page.pages,
     defaultTextMatch,
     adapter,
+    page.sourceArtifacts,
   );
   const conversion = convertObservations(parsed, verification, adapter);
   return buildCheckedResult({
@@ -85,6 +88,7 @@ function run(
     verification,
     conversion,
     pageText: page,
+    sourceArtifacts: page.sourceArtifacts,
     lineage: {
       rawOutputRef: "extraction:run-1:1",
       verificationRef: "verification:run-1:1",
@@ -145,11 +149,11 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
   it("keeps the value and the unit of an affirmed absolute amount verified", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT);
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_text",
     });
-    expect(o.verification.fields.unit?.status).toBe("verified");
+    expect(o.verification.fields.unit?.sourceArtifact.status).toBe("verified");
     expect(o.normalized?.value).toBe("1200");
     expect(interpretationIssues(result)).toEqual([]);
   });
@@ -179,7 +183,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       interpretation,
     );
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -231,7 +235,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         scope,
       );
       const [o] = result.observations;
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -249,7 +253,9 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         ...AFFIRMED_AMOUNT,
         statement,
       });
-      expect(result.observations[0].verification.fields.value).toEqual({
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -272,7 +278,9 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
         ...AFFIRMED_AMOUNT,
         quantity,
       });
-      expect(result.observations[0].verification.fields.value).toEqual({
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -285,7 +293,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       reasonQuote: "per capita",
     });
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_unsupported",
     });
@@ -336,9 +344,9 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       reason: "Made up.",
       reasonQuote: "not in the quote",
     });
-    expect(result.observations[0].verification.fields.value?.issue).toBe(
-      "interpretation_unsupported",
-    );
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact.issue,
+    ).toBe("interpretation_unsupported");
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_unsupported", "value"],
       ["interpretation_flagged", "value"],
@@ -376,7 +384,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       onPage("A different page."),
     );
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "failed",
       issue: "quote_not_on_page",
     });
@@ -424,7 +432,7 @@ describe("the model's interpretation of a GHGI amount in prose", () => {
       "table",
     );
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "failed",
       issue: "quote_not_on_page",
     });
@@ -456,7 +464,7 @@ describe("a repeated quantity kind", () => {
       quantity: ["absolute", "absolute"],
     });
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -529,11 +537,11 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       readings: { scope: "1", year: "reporting" },
     });
     const [o] = result.observations;
-    expect(o.verification.fields.year).toEqual({
+    expect(o.verification.fields.year?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
-    expect(o.verification.fields.value?.status).toBe("verified");
+    expect(o.verification.fields.value?.sourceArtifact.status).toBe("verified");
     expect(result.issues).toEqual([]);
   });
 
@@ -543,11 +551,13 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       const readings = { scope: "1", year };
       const result = withYear({ ...AFFIRMED_AMOUNT, readings });
       const [o] = result.observations;
-      expect(o.verification.fields.year).toEqual({
+      expect(o.verification.fields.year?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
-      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(o.verification.status).toBe("inconclusive");
       expect(o.normalized?.value).toBe("1200");
       expect(flagged(result)).toEqual([
@@ -570,7 +580,7 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       ABSOLUTE_SENTENCE,
     );
     const [o] = result.observations;
-    expect(o.verification.fields.year).toEqual({
+    expect(o.verification.fields.year?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });
@@ -583,11 +593,11 @@ describe("the model's reading of a GHGI amount's printed year", () => {
   it("leaves a printed year without a reading inconclusive", () => {
     const result = withYear(AFFIRMED_AMOUNT);
     const [o] = result.observations;
-    expect(o.verification.fields.year).toEqual({
+    expect(o.verification.fields.year?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
-    expect(o.verification.fields.value?.status).toBe("verified");
+    expect(o.verification.fields.value?.sourceArtifact.status).toBe("verified");
     expect(flagged(result)).toEqual([
       expect.objectContaining({
         field: "year",
@@ -609,8 +619,8 @@ describe("the model's reading of a GHGI amount's printed year", () => {
       null,
     );
     const [o] = result.observations;
-    expect(o.verification.fields.year).toBeUndefined();
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.year?.sourceArtifact).toBeUndefined();
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -627,9 +637,9 @@ describe("the model's reading of a GHGI amount's printed year", () => {
 
   it("does not ask the model to claim a year it left out of printed", () => {
     const result = withYear(AFFIRMED_AMOUNT, YEAR_SENTENCE, null);
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "verified",
-    );
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact.status,
+    ).toBe("verified");
     expect(interpretationIssues(result)).toEqual([]);
   });
 });
@@ -649,11 +659,13 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
         scope,
       );
       const [o] = result.observations;
-      expect(o.verification.fields.scope).toEqual({
+      expect(o.verification.fields.scope?.sourceArtifact).toEqual({
         status: "verified",
         method: "in_quote",
       });
-      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(result.issues).toEqual([]);
     },
   );
@@ -668,11 +680,13 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
         "Escopo 1+2",
       );
       const [o] = result.observations;
-      expect(o.verification.fields.scope).toEqual({
+      expect(o.verification.fields.scope?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "ghgi.scope_unresolved",
       });
-      expect(o.verification.fields.value?.status).toBe("verified");
+      expect(o.verification.fields.value?.sourceArtifact.status).toBe(
+        "verified",
+      );
       expect(o.normalized?.value).toBe("1200");
       expect(result.issues.map((i) => [i.code, i.field])).toEqual([
         ["interpretation_flagged", "scope"],
@@ -687,8 +701,10 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
       readings: { scope: null, year: null },
     });
     const [o] = result.observations;
-    expect(o.verification.fields.value?.status).toBe("verified");
-    expect(o.verification.fields.scope?.status).toBe("inconclusive");
+    expect(o.verification.fields.value?.sourceArtifact.status).toBe("verified");
+    expect(o.verification.fields.scope?.sourceArtifact.status).toBe(
+      "inconclusive",
+    );
     expect(interpretationIssues(result)).toEqual([
       ["interpretation_flagged", "scope"],
     ]);
@@ -709,7 +725,7 @@ describe("the model's reading of a GHGI amount's printed scope", () => {
   it("leaves the amount inconclusive when the model reads a scope that is not printed", () => {
     const result = ghgiProse("1200", ABSOLUTE_SENTENCE, AFFIRMED_AMOUNT, null);
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -880,7 +896,9 @@ describe("the model's interpretation of a GHGI notation", () => {
     "leaves a %s notation inconclusive",
     (statement) => {
       const result = notation({ ...AFFIRMED_TEXT, statement });
-      expect(result.observations[0].verification.fields.value).toEqual({
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -952,7 +970,9 @@ describe("the model's interpretation of the two-field adapter's values", () => {
     "leaves a %s text value inconclusive",
     (statement) => {
       const result = hazard({ ...AFFIRMED_TEXT, statement });
-      expect(result.observations[0].verification.fields.value).toEqual({
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -962,14 +982,15 @@ describe("the model's interpretation of the two-field adapter's values", () => {
 
   it("keeps an affirmed absolute population verified", () => {
     expect(
-      population(POPULATION).observations[0].verification.fields.value?.status,
+      population(POPULATION).observations[0].verification.fields.value
+        ?.sourceArtifact.status,
     ).toBe("verified");
   });
 
   it("leaves a population without a quantity inconclusive", () => {
     expect(
       population({ ...POPULATION, quantity: null }).observations[0].verification
-        .fields.value,
+        .fields.value?.sourceArtifact,
     ).toEqual({ status: "inconclusive", issue: "interpretation_flagged" });
   });
 
@@ -988,16 +1009,18 @@ describe("the model's interpretation of the two-field adapter's values", () => {
       [["approximate", "absolute"]],
     ])("accepts the quantity %j", (quantity) => {
       const result = population({ ...POPULATION, quantity }, adapter);
-      expect(result.observations[0].verification.fields.value?.status).toBe(
-        "verified",
-      );
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact.status,
+      ).toBe("verified");
     });
 
     it.each<[Interpretation["quantity"]]>([[["approximate", "range"]], [[]]])(
       "leaves the quantity %j inconclusive",
       (quantity) => {
         const result = population({ ...POPULATION, quantity }, adapter);
-        expect(result.observations[0].verification.fields.value).toEqual({
+        expect(
+          result.observations[0].verification.fields.value?.sourceArtifact,
+        ).toEqual({
           status: "inconclusive",
           issue: "interpretation_flagged",
         });
@@ -1014,11 +1037,11 @@ describe("the model's interpretation of the two-field adapter's values", () => {
     };
     expect(
       population(POPULATION, adapter).observations[0].verification.fields.value
-        ?.status,
+        ?.sourceArtifact.status,
     ).toBe("verified");
     expect(
       population({ ...POPULATION, quantity: ["per_unit"] }, adapter)
-        .observations[0].verification.fields.value?.issue,
+        .observations[0].verification.fields.value?.sourceArtifact.issue,
     ).toBe("interpretation_flagged");
   });
 });
@@ -1072,7 +1095,7 @@ describe("the unit reading and the printed unit", () => {
   ] as const)("flags %s", (_what, unit, reading, field, flag) => {
     const result = check(unit, reading);
     const [o] = result.observations;
-    expect(o.verification.fields[field]).toEqual({
+    expect(o.verification.fields[field]?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -1162,7 +1185,8 @@ describe("the sign of an amount", () => {
       { ...AFFIRMED_AMOUNT, readings: NO_READINGS, sign },
       null,
     );
-    const status = result.observations[0].verification.fields.value?.status;
+    const status =
+      result.observations[0].verification.fields.value?.sourceArtifact.status;
     if (flagged) {
       expect(status).toBe("inconclusive");
       expect(signFlags(result)).toEqual([
@@ -1232,7 +1256,9 @@ describe("the number reading", () => {
         "Residential Scope 1 emissions were 1,200 tCO2e.",
         { ...AFFIRMED_AMOUNT, number },
       );
-      expect(result.observations[0].verification.fields.value).toEqual({
+      expect(
+        result.observations[0].verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });
@@ -1252,9 +1278,9 @@ describe("the number reading", () => {
       readings: NO_READINGS,
       number: "1200",
     });
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "verified",
-    );
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact.status,
+    ).toBe("verified");
     expect(numberFlags(result)).toEqual([]);
   });
 
@@ -1284,9 +1310,9 @@ describe("the unit reading of a notation", () => {
       readings: NO_READINGS,
       unit: "t_CO2e",
     });
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "inconclusive",
-    );
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact.status,
+    ).toBe("inconclusive");
     expect(result.issues).toContainEqual(
       expect.objectContaining({
         code: "interpretation_flagged",
@@ -1302,8 +1328,8 @@ describe("the unit reading of a notation", () => {
       readings: NO_READINGS,
       unit: null,
     });
-    expect(result.observations[0].verification.fields.value?.status).toBe(
-      "verified",
-    );
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact.status,
+    ).toBe("verified");
   });
 });

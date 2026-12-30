@@ -1,5 +1,6 @@
 // Shared contracts for the PDF extraction service. Files in this folder import
 // each other by relative path and nothing from the rest of the app.
+import { createHash } from "node:crypto";
 import * as z from "zod/v4";
 
 export const CONTRACT_VERSION = "1";
@@ -34,6 +35,7 @@ export type FailureCode =
   | "source_changed"
   | "page_text_failed"
   | "attempts_exhausted"
+  | "result_unavailable"
   | "internal_error";
 
 export const extractionRequestSchema = z.object({
@@ -781,6 +783,18 @@ export interface ExtractionAdapter<Ctx = unknown> {
 /** "<stage>:<jobId>:<attempt>" */
 export type ArtifactRef = string;
 
+/** The stages of a run, in the order it runs them. */
+export const STAGES = [
+  "request",
+  "source",
+  "extraction",
+  "parsing",
+  "verification",
+  "conversion",
+  "result",
+] as const;
+export type Stage = (typeof STAGES)[number];
+
 export interface ExtractionMethodInput {
   source: SourceRef;
   contentHash: string;
@@ -836,4 +850,78 @@ export class ExtractionStageError extends Error {
     super(message);
     this.name = "ExtractionStageError";
   }
+}
+
+/**
+ * An object a store holds: its key, and the SHA-256 (hex) and size of exactly
+ * the bytes it uploaded.
+ */
+export interface StoredObject {
+  key: string;
+  sha256: string;
+  bytes: number;
+}
+
+/**
+ * Where a run keeps its artifacts and its result, as JSON. The host implements
+ * it on S3 (`host/s3-artifact-store.ts`); tests use an in-memory one. Keys come
+ * from artifact-keys.ts and hold IDs only. The database records what `putJson`
+ * returns and is the source of truth, so `getJson` reads an object only with
+ * the SHA-256 recorded for it. A missing object, a failed download, another
+ * SHA-256 or bytes that are not JSON are `result_unavailable`. Every store
+ * encodes and checks with `encodeStoredJson` and `decodeStoredJson`, so all of
+ * them hash the same bytes and fail the same way.
+ */
+export interface ArtifactStore {
+  putJson(key: string, value: unknown): Promise<StoredObject>;
+  getJson(key: string, expectedSha256: string): Promise<unknown>;
+}
+
+const sha256Hex = (bytes: Buffer) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * The bytes a store uploads for a value, its `JSON.stringify` text in UTF-8,
+ * with their SHA-256 and size. A value with no JSON text (undefined, a
+ * function) is a programming error.
+ */
+export function encodeStoredJson(
+  key: string,
+  value: unknown,
+): { body: Buffer; stored: StoredObject } {
+  const text = JSON.stringify(value) as string | undefined;
+  if (text === undefined) {
+    throw new Error(`The value for ${key} has no JSON text`);
+  }
+  const body = Buffer.from(text, "utf8");
+  return { body, stored: { key, sha256: sha256Hex(body), bytes: body.length } };
+}
+
+/**
+ * The value of the bytes a store read for `key`, once their SHA-256 is the
+ * recorded one. Another SHA-256 or bytes that are not JSON are
+ * `result_unavailable`.
+ */
+export function decodeStoredJson(
+  key: string,
+  body: Buffer,
+  expectedSha256: string,
+): unknown {
+  if (sha256Hex(body) !== expectedSha256) throw storedObjectUnavailable(key);
+  try {
+    return JSON.parse(body.toString("utf8"));
+  } catch {
+    throw storedObjectUnavailable(key);
+  }
+}
+
+/**
+ * What a store throws when it cannot read an object as recorded. The message
+ * names the key, which holds IDs only, and never the content or the cause.
+ */
+export function storedObjectUnavailable(key: string): ExtractionStageError {
+  return new ExtractionStageError(
+    "result_unavailable",
+    `The stored object ${key} is unavailable`,
+  );
 }

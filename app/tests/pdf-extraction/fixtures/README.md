@@ -60,6 +60,11 @@ Which parts belong to one item is the model's reading: the core verifies each
 part by its own citation and does not check the pairing.
 Its page sentences are the Riverton ones of the CRVA mock.
 
+`memory-artifact-store.ts` is an `ArtifactStore` in memory, used instead of
+S3. It encodes, hashes and checks objects as the S3 store does, so a missing,
+changed or non-JSON object is `result_unavailable`; `replaceBytes` changes a
+stored object to test that, and `keys` and `bytesOf` show what it holds.
+
 ## Evaluation cases for the model (`eval/`)
 
 `eval/interpretation-cases.json` holds one-sentence examples, in English,

@@ -16,7 +16,7 @@
  *           format: uuid
  *     responses:
  *       200:
- *         description: The run's status in data
+ *         description: The run's status (RunStatus) in data. Its shape and fields are in the section "Reading a result" of docs/PdfExtractionResultContract.md.
  *       401:
  *         description: Authentication required
  *       403:

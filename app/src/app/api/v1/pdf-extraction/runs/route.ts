@@ -60,7 +60,7 @@
  *                 description: Checked against the context schema of each adapter the categories resolve to.
  *     responses:
  *       202:
- *         description: The runs, one per adapter, in data.jobs with their run IDs and statuses
+ *         description: The runs, one per adapter, in data.jobs with their run IDs and statuses. How to follow a run and read its result is in the section "Reading a result" of docs/PdfExtractionResultContract.md.
  *       400:
  *         description: invalid_request (also for a body that is not JSON), invalid_context, unknown_document_version, unknown_destination or no_adapter_for_category
  *       401:

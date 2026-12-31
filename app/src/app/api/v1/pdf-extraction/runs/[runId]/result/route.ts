@@ -16,7 +16,7 @@
  *           format: uuid
  *     responses:
  *       200:
- *         description: The checked result in data
+ *         description: The checked result (ResultView) in data. Its shape, what each observation field says and a suggested rule for which values to use are in the section "Reading a result" of docs/PdfExtractionResultContract.md.
  *       401:
  *         description: Authentication required
  *       403:

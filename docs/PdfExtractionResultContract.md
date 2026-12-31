@@ -435,6 +435,8 @@ Three routes under `/api/v1/pdf-extraction`, behind the feature flag `PDF_EXTRAC
 | `GET /runs/{runId}`        | the run's status (`RunStatus`): status, timings, usage, failure and, once the run completed, `resultRef`, `summary`, `reviewRequired`, `processingRequired` and `coverage` |
 | `GET /runs/{runId}/result` | the result of a completed run as read (`ResultView`)                                                                                                                       |
 
+[Reading a result](#reading-a-result) shows both read shapes with an example and suggests which values a module uses.
+
 Submit checks in this order and stops at the first check that fails:
 
 1. the flag (404);
@@ -454,6 +456,228 @@ Status and result check access again on every call, so access lost after the sub
 A job stays `queued` until PR 3's worker runs it. For a demonstration, `scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJson>` runs one queued job with the replay method and a saved OCR file, and stores its artifacts and result in S3. It refuses `NODE_ENV=production`.
 
 On the dev cluster, run it as a one-off Job from the full image, `ghcr.io/open-earth-foundation/citycatalyst:latest` (Dockerfile target `full-build`), modelled on `k8s/cc-create-admin.yml` with `npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJson>` as its command (the image's working directory, `/app`, holds the repository's `app/`). That Job already sets `NODE_ENV=development` and reads the database settings from `cc-db-configmap`. Add the S3 variables `AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, with the values the web deployment gets from `kubectl set env` in `.github/workflows/web-develop.yml`; no manifest in `k8s/` provides them. Keep the keys out of any committed file. The full image holds `tests/`, so the OCR file can be `tests/pdf-extraction/fixtures/sample-ocr.json`. The web pod (`k8s/cc-web-deploy.yml`) cannot run the script: its image, `citycatalyst-web` (target `release`), has no `scripts/`, no `tsx` and no `tests/`.
+
+## Reading a result
+
+A module submits a run (`POST /runs`, or `submitExtraction` in `host/service.ts`), reads its status (`GET /runs/{runId}`, or `getRun`) until `status` is `completed` or `failed`, then reads the result of a completed run (`GET /runs/{runId}/result`, or `getRunResult`). Over HTTP each body is wrapped in `data`. The examples below are what the routes returned for the sample PDF's replay run (the path of `tests/pdf-extraction/e2e.jest.ts`), trimmed where it says so.
+
+### The run's status
+
+`RunStatus`, without its `coverage`, which is the result's `coverage` shown further down:
+
+```json
+{
+  "runId": "07149dcd-aabd-446f-8382-90c985231fe9",
+  "source": {
+    "documentId": "8947dd57-6a94-429c-8204-dbad0ed5da32",
+    "version": 1
+  },
+  "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
+  "status": "completed",
+  "resultRef": "extraction-result:07149dcd-aabd-446f-8382-90c985231fe9",
+  "reviewRequired": false,
+  "processingRequired": false,
+  "summary": {
+    "observations": 4,
+    "verified": 4,
+    "inconclusive": 0,
+    "failed": 0,
+    "accepted": 4,
+    "rejected": 0,
+    "undetermined": 0
+  },
+  "failure": null,
+  "timings": {
+    "queuedAt": "2026-12-31T00:48:50.636Z",
+    "startedAt": "2026-12-31T00:48:50.650Z",
+    "completedAt": "2026-12-31T00:48:50.687Z",
+    "queueWaitMs": 14,
+    "activeMs": 37
+  },
+  "usage": {
+    "model": null,
+    "promptTokens": 0,
+    "completionTokens": 0,
+    "estimatedCostUsd": null,
+    "priceTableVersion": "2026-12-09"
+  }
+}
+```
+
+- `status`: `queued`, `running`, `completed` or `failed` (see [Execution](#execution)). `completed` says the run ended with a result, not that its values are fit for use.
+- `timings`: `queuedAt`, `startedAt` (the start of the first attempt) and `completedAt` (when the run completed or failed), as ISO 8601 times or `null` until they happen; `queueWaitMs` from queued to started and `activeMs` from started to the end, `null` until both times are known.
+- `usage`: the model, its prompt and completion tokens, the estimated cost in US dollars as a decimal string (`null` when the price table has no price for the model) and the price table's version. It is `null` until the run completed. The replay method calls no model, so its usage is all zeros.
+- `failure`: `{ code, message }` for a failed run, with a `FailureCode` and a fixed message; `null` otherwise.
+- `summary`, `reviewRequired`, `processingRequired` and `coverage`: what the stored result implies (see [Summary](#summary-derived) and [Review](#review-derived)), `null` until the run has a result.
+- `resultRef`: `extraction-result:<runId>` once the run completed, else `null`. It names the run's result and is the reference the completion notification carries, which the job records as pending and this ticket does not deliver. It is no URL and no storage key: the result is read with `GET /runs/{runId}/result`.
+
+### The result
+
+`ResultView`, trimmed to the first of its four observations and its evidence item, so `summary` still counts four:
+
+```json
+{
+  "contractVersion": "1",
+  "runId": "07149dcd-aabd-446f-8382-90c985231fe9",
+  "source": {
+    "documentId": "8947dd57-6a94-429c-8204-dbad0ed5da32",
+    "version": 1
+  },
+  "adapter": { "id": "ghgi.report_rows", "version": "1.0.0" },
+  "sourceArtifacts": [
+    {
+      "id": "p1-ocr",
+      "type": "ocr",
+      "page": 1,
+      "producer": "mistral_ocr@synthetic",
+      "contentHash": "2d7cbec1f028c86429e53f195ec1e65532ba54968282bb09978c8e1e2f980005",
+      "storageRef": "pdf-extraction/runs/07149dcd-aabd-446f-8382-90c985231fe9/attempt-1/source/p1-ocr.json"
+    }
+  ],
+  "observations": [
+    {
+      "observationId": "obs_1",
+      "fieldId": "ghgi.emissions_cell",
+      "printed": {
+        "value": "1200.5",
+        "unit": "tCO2e",
+        "scale": null,
+        "scope": "Scope1",
+        "year": null,
+        "rowLabel": "Residential buildings",
+        "reference": null
+      },
+      "claimEvidence": {
+        "value": "e1",
+        "unit": "e1",
+        "scope": "e1",
+        "year": null,
+        "rowLabel": "e1",
+        "reference": null
+      },
+      "componentOf": null,
+      "group": null,
+      "notation": null,
+      "parsed": { "value": "1200.5", "unit": "t_CO2e" },
+      "normalized": {
+        "value": "1200.5",
+        "unit": "t_CO2e",
+        "rule": "identity@1"
+      },
+      "interpretation": {
+        "statement": "affirmed",
+        "quantity": ["absolute"],
+        "sign": "positive",
+        "number": "1200.5",
+        "readings": { "scope": "1", "year": null },
+        "unit": "t_CO2e",
+        "multiplier": null,
+        "reason": "The row reports the emissions amount for this sector.",
+        "reasonQuote": null
+      },
+      "verification": {
+        "fields": {
+          "value": {
+            "sourceArtifact": { "status": "verified", "method": "exact_text" },
+            "originalDocument": { "status": "not_checked" }
+          },
+          "unit": {
+            "sourceArtifact": { "status": "verified", "method": "in_quote" },
+            "originalDocument": { "status": "not_checked" }
+          },
+          "scope": {
+            "sourceArtifact": { "status": "verified", "method": "in_quote" },
+            "originalDocument": { "status": "not_checked" }
+          },
+          "rowLabel": {
+            "sourceArtifact": { "status": "verified", "method": "in_quote" },
+            "originalDocument": { "status": "not_checked" }
+          }
+        },
+        "ruleVersion": "13+4",
+        "status": "verified"
+      },
+      "acceptance": "accepted"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "e1",
+      "page": 1,
+      "printedPageLabel": null,
+      "kind": "text",
+      "quote": "Stationary Energy Residential buildings Scope1 1200.5 tCO2e",
+      "locator": null,
+      "sourceArtifact": "p1-ocr",
+      "documentId": "8947dd57-6a94-429c-8204-dbad0ed5da32",
+      "version": 1
+    }
+  ],
+  "coverage": {
+    "requestedScope": "full_document",
+    "documentPages": 1,
+    "fields": [
+      {
+        "fieldId": "ghgi.emissions_cell",
+        "coverage": "complete",
+        "pagesReported": [1],
+        "extraction": "found"
+      }
+    ],
+    "modelReportedReviewed": 1,
+    "pagesWithVerifiedEvidence": 1
+  },
+  "issues": [],
+  "lineage": {
+    "rawOutputRef": "bcf948fe-bdc2-42ef-b5de-9bd342cc7aaa",
+    "verificationRef": "406bdda0-3181-47f8-835d-3d17760fc041",
+    "conversionRef": "679457a1-e3f2-4e71-999b-e5f62e7dc4c2"
+  },
+  "summary": {
+    "observations": 4,
+    "verified": 4,
+    "inconclusive": 0,
+    "failed": 0,
+    "accepted": 4,
+    "rejected": 0,
+    "undetermined": 0
+  },
+  "reviewRequired": false,
+  "processingRequired": false
+}
+```
+
+Each observation:
+
+- `observationId`: `obs_<n>`, numbered from 1 in the order of the model's output. With the `runId` it names one value.
+- `fieldId`: the adapter field the value is for.
+- `printed`: what the page prints, as the model copied it: `value`, then `unit` and `scale` for a number, then one key per attribute; `null` where nothing is printed.
+- `claimEvidence`: for each claim, the `id` of the item in `evidence` that supports it; `null` for a claim with nothing printed.
+- `parsed`: `{ value, unit }`, the amount as an exact decimal string with its sign and scale applied, and the model's unit reading (the printed unit for a field without a conversion). It is `null` unless the value verified and, for a field with a conversion, its unit verified and is one the field lists; always `null` for a text value or a notation.
+- `normalized`: `{ value, unit, rule }`, the amount converted to the field's unit (`t_CO2e` for GHGI) by the named rule. It is `null` when nothing was parsed, when the field has no conversion, or when the field does not list the model's unit reading (`unsupported_unit`).
+- `notation`: the notation the document prints instead of a value ("NE", "NO"), as printed; `null` for a value.
+- `componentOf`: the position, from 0 in `observations`, of the total this value is a part of; `null` otherwise.
+- `group`: for a field that is a part of a structured value (`AdapterField.group`), the index of the item the part belongs to; `null` for other fields.
+- `interpretation`: the model's reading of the value (see [Interpretation](#interpretation)).
+- `acceptance`: whether the field accepts the observation, `accepted`, `rejected` or `undetermined` (see [Acceptance](#acceptance)).
+- `verification`: `fields` holds each claim's outcome against the text the model read (`sourceArtifact`) and against the document (`originalDocument`), see [Verification](#verification); `ruleVersion` is `<VERIFY_RULE_VERSION>+<NORMALIZE_RULE_VERSION>` of the run; `status` is the observation's status, derived on read.
+
+The evidence item says where the quote is: its `page` (physical, from 1), `printedPageLabel` (the page number the page prints, as the model reports it), `kind` (`text` or `table`, with a `locator` of row label and column header for a table cell), the `quote`, the `sourceArtifact` it was read from (an `id` in `sourceArtifacts`, or `null`), and the document's `documentId` and `version`. The source artifact says which text that is: its `type`, `page`, `producer`, the SHA-256 of its content and the key of the stored content (see [Provenance](#provenance)).
+
+### Which values to use
+
+What to import is the consuming module's decision. A rule we suggest, by acceptance and by the `sourceArtifact` status of the `value` claim:
+
+| Acceptance     | `value` claim  | Suggested use                                                                                        |
+| -------------- | -------------- | ---------------------------------------------------------------------------------------------------- |
+| `accepted`     | `verified`     | a candidate to import                                                                                |
+| `accepted`     | `inconclusive` | wait for more processing                                                                             |
+| `rejected`     | any            | leave out                                                                                            |
+| `undetermined` | any            | needs more processing or a person, as the `kind` of its issues says (`processing`, `human_judgment`) |
+
+An accepted observation's value is never `failed` (see [Acceptance](#acceptance)), so the rows cover every observation. A candidate's other claims may still be open: its `verification.status` is `verified` only when every claim whose check applies verified and no issue names the observation, and, for a field with a conversion, its `normalized` is `null` when its unit did not verify or the field does not list the unit reading (`unsupported_unit`, kind `human_judgment`).
+
+How a second reading (PR 3) records its outcome against a result that is set once is decided in PR 3.
 
 ## Mapping from the PR 1 contract
 

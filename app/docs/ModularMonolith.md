@@ -95,7 +95,7 @@ Key consequences:
 
 ## 3. Where code goes
 
-Every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/app/[lng]`, `src/components`, `src/lib`, `src/util`, `src/hooks`, `src/features`, `src/services` and `src/data` is assigned to exactly one package (510 entries). Folders that mix packages (`api/v1/city/[city]`, `api/v1/user`, `api/v1/admin`, `api/v1/cron`, `api/v1/internal/ca`, `components/Modals`) are split one level down.
+Every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/app/[lng]`, `src/components`, `src/lib`, `src/util`, `src/hooks`, `src/features`, `src/services` and `src/data` is assigned to exactly one package (515 entries). Folders that mix packages (`api/v1/city/[city]`, `api/v1/user`, `api/v1/admin`, `api/v1/cron`, `api/v1/internal/ca`, `components/Modals`) are split one level down.
 
 <details>
 <summary><strong>identity</strong> (27)</summary>
@@ -152,11 +152,11 @@ Every top-level entry under `src/backend`, `src/models`, `src/app/api/v1`, `src/
 </details>
 
 <details>
-<summary><strong>ingestion</strong> (53)</summary>
+<summary><strong>ingestion</strong> (58)</summary>
 
-- **Backend:** `AIInterpretationService.ts`, `BulkInventoryImportEnqueueService.ts`, `BulkInventoryImportJobService.ts`, `BulkInventoryImportMatcher.ts`, `BulkInventoryImportWorkerService.ts`, `BulkInventoryImportZip.ts`, `FileParserService.ts`, `FileUploadService.ts`, `FileValidatorService.ts`, `FormatAdapterService.ts`, `ImportMappingService.ts`, `ImportResultBuilder.ts`, `ImportRowPreviewService.ts`, `InventoryExtractionService.ts`, `InventoryFileAutoImportService.ts`, `InventoryFileStorageService.ts`, `InventoryImportService.ts`, `MistralOcrService.ts`, `MistralVisualAnnotation.ts`, `PdfOcrDeliveryService.ts`, `PdfOcrService.ts`, `S3FileUploadService.ts`, `StructuredDocumentArtifact.ts`, `ciris-workbook.ts`, `extraction-response-schema.ts`, `extraction-system-prompt.ts`, `ingest`, `ingestion-benchmark`, `inventory-import-file-limits.ts`, `pdf-ocr-config.ts`, `tableShapeChunking.ts`
-- **Models:** `BulkInventoryImportItem.ts`, `BulkInventoryImportJob.ts`, `ImportMappingFeedback.ts`, `ImportedInventoryFile.ts`, `IngestDocument.ts`, `IngestItem.ts`, `IngestJob.ts`, `PdfOcrJob.ts`, `UserFile.ts`
-- **API routes:** `admin/bulk-inventory-import`, `bulk-locations`, `cron/process-bulk-inventory-import`, `cron/process-pdf-ocr-jobs`, `ingest`
+- **Backend:** `AIInterpretationService.ts`, `BulkInventoryImportEnqueueService.ts`, `BulkInventoryImportJobService.ts`, `BulkInventoryImportMatcher.ts`, `BulkInventoryImportWorkerService.ts`, `BulkInventoryImportZip.ts`, `FileParserService.ts`, `FileUploadService.ts`, `FileValidatorService.ts`, `FormatAdapterService.ts`, `ImportMappingService.ts`, `ImportResultBuilder.ts`, `ImportRowPreviewService.ts`, `InventoryExtractionService.ts`, `InventoryFileAutoImportService.ts`, `InventoryFileStorageService.ts`, `InventoryImportService.ts`, `MistralOcrService.ts`, `MistralVisualAnnotation.ts`, `PdfOcrDeliveryService.ts`, `PdfOcrService.ts`, `S3FileUploadService.ts`, `StructuredDocumentArtifact.ts`, `ciris-workbook.ts`, `extraction-response-schema.ts`, `extraction-system-prompt.ts`, `ingest`, `ingestion-benchmark`, `inventory-import-file-limits.ts`, `pdf-extraction`, `pdf-ocr-config.ts`, `tableShapeChunking.ts`
+- **Models:** `BulkInventoryImportItem.ts`, `BulkInventoryImportJob.ts`, `ImportMappingFeedback.ts`, `ImportedInventoryFile.ts`, `IngestDocument.ts`, `IngestItem.ts`, `IngestJob.ts`, `PdfExtractionArtifact.ts`, `PdfExtractionJob.ts`, `PdfExtractionSubmission.ts`, `PdfOcrJob.ts`, `UserFile.ts`
+- **API routes:** `admin/bulk-inventory-import`, `bulk-locations`, `cron/process-bulk-inventory-import`, `cron/process-pdf-ocr-jobs`, `ingest`, `pdf-extraction`
 - **Components:** `Files`, `file-input.tsx`
 - **util:** `example-values-from-source-row.ts`, `excel-row-number.ts`, `import-chunk-progress.ts`, `infer-inventory-year.ts`, `parse-numeric-cell.ts`, `translate-review-import-warning.ts`
 
@@ -264,13 +264,13 @@ Each package owns one Postgres schema and one role. A package's role can write o
 | `sys_registry`  | registry  | `NativeInputCatalog`                                                                                                                                                                                                                                                                                         |
 | `sys_records`   | records   | `Version`                                                                                                                                                                                                                                                                                                    |
 | `sys_events`    | events    | `WebhookSubscription`, `WebhookDelivery`                                                                                                                                                                                                                                                                     |
-| `app_ingestion` | ingestion | `IngestJob`, `IngestItem`, `IngestDocument`, `BulkInventoryImportJob`, `BulkInventoryImportItem`, `ImportedInventoryFile`, `ImportMappingFeedback`, `PdfOcrJob`, `UserFile`                                                                                                                                  |
+| `app_ingestion` | ingestion | `IngestJob`, `IngestItem`, `IngestDocument`, `BulkInventoryImportJob`, `BulkInventoryImportItem`, `ImportedInventoryFile`, `ImportMappingFeedback`, `PdfOcrJob`, `PdfExtractionSubmission`, `PdfExtractionJob`, `PdfExtractionArtifact`, `UserFile`                                                          |
 | `app_ghgi`      | ghgi      | `Inventory`, `InventoryValue`, `ActivityValue`, `ActivityData`, `GasValue`, `DataSource*`, `EmissionsFactor`, `FormulaInput`, `Methodology`, `Catalogue`, `GHGs`, `GasToCO2Eq`, `Sector`, `SubSector`, `SubCategory`, `Scope`, `ReportingLevel`, `SubSectorReportingLevel`, `Population`, `GDP`, `Publisher` |
 | `app_plan`      | plan      | `ActionPlan`, `HighImpactActionRanking`, `HighImpactActionRanked`, `UnrankedActionSelection`, `MeedRanking`, `MeedActionRanked`, `MeedActionRemoved`, `MeedActionReport`, `MeedRankSnapshot`, `MeedState`                                                                                                    |
 
 ### Cross-package foreign keys
 
-These 40 FKs cross a schema boundary. The list combines the model files and the migrations: three of them (`OAuthClientAuthz.user_id`, `UnrankedActionSelection.inventory_id`, `HighImpactActionRanking.user_id`) exist only in migrations. Where the two disagree, the migrations are the source of truth.
+These 41 FKs cross a schema boundary. The list combines the model files and the migrations: three of them (`OAuthClientAuthz.user_id`, `UnrankedActionSelection.inventory_id`, `HighImpactActionRanking.user_id`) exist only in migrations. Where the two disagree, the migrations are the source of truth.
 
 **Default rule: keep the ID column and drop the constraint.** `NativeInputCatalog` already works this way. Whatever the constraint did on delete is replaced by the owner's event or front door, as the strategy column says.
 
@@ -281,6 +281,7 @@ These 40 FKs cross a schema boundary. The list combines the model files and the 
 | ingestion     | `city_id` / `target_city_id` on `IngestJob`, `IngestItem`, `IngestDocument`, `BulkInventoryImportItem`, `ImportedInventoryFile`, `ImportMappingFeedback`, `UserFile`         | `City`                    | Tenancy key. Drop FK. Clean up on `city.deleted`.                                                             |
 | ingestion     | `organization_id`, `project_id` on `IngestJob`, `IngestDocument`, `BulkInventoryImportJob`                                                                                   | `Organization`, `Project` | Tenancy keys. Drop FK. Clean up on `organization.deleted`.                                                    |
 | ingestion     | `user_id` / `uploaded_by_user_id` / `review_locked_by_user_id` on `IngestJob`, `IngestItem`, `IngestDocument`, `BulkInventoryImportJob`, `ImportedInventoryFile`, `UserFile` | `User`                    | User key. Drop FK. Nulled on user deletion (identity architecture §8.7).                                      |
+| ingestion     | `PdfExtractionSubmission.created_by_user_id`                                                                                                                                 | `User`                    | User key. Drop FK. Nulled on user deletion (CC-1284).                                                         |
 | ingestion     | `inventory_id` / `target_inventory_id` on `IngestItem`, `BulkInventoryImportItem`, `ImportedInventoryFile`                                                                   | `Inventory`               | Drop FK. Clean up on `inventory.deleted` (reserved in events v1).                                             |
 | ingestion     | `IngestDocument.catalog_id`                                                                                                                                                  | `NativeInputCatalog`      | Drop FK. Withdraw through the registry front door.                                                            |
 | plan          | `inventory_id` on `MeedRanking`, `MeedActionRanked`, `MeedActionRemoved`, `MeedActionReport`, `MeedRankSnapshot`, `MeedState`, `UnrankedActionSelection`                     | `Inventory`               | Drop FK. Clean up on `inventory.deleted`.                                                                     |
@@ -324,7 +325,7 @@ Sub-issues of [CC-1184](https://linear.app/openearth/issue/CC-1184), in order. E
 | 11  | [CC-1322](https://linear.app/openearth/issue/CC-1322) | **Enforce:** switch the lint rule to `error`                                                                                            | 2–10                                          |
 | 12  | [CC-1323](https://linear.app/openearth/issue/CC-1323) | **DB groundwork:** per-schema roles, the `SET SCHEMA` migration pattern, and `sys_identity`                                             | 2                                             |
 | 13  | [CC-1324](https://linear.app/openearth/issue/CC-1324) | **DB:** the `sys_tenancy`, `sys_registry`, `sys_records` and `sys_events` schemas                                                       | 3, 4, 5, 6, 12                                |
-| 14  | [CC-1325](https://linear.app/openearth/issue/CC-1325) | **DB:** the `app_ingestion`, `app_ghgi` and `app_plan` schemas, and drop the 40 cross-package FKs                                       | 7, 8, 9, 13, `platform-contracts` events v1.1 |
+| 14  | [CC-1325](https://linear.app/openearth/issue/CC-1325) | **DB:** the `app_ingestion`, `app_ghgi` and `app_plan` schemas, and drop the 41 cross-package FKs                                       | 7, 8, 9, 13, `platform-contracts` events v1.1 |
 
 ## 8. Decisions
 

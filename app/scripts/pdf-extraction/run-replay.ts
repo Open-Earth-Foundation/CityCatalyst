@@ -6,6 +6,11 @@
  *
  *   npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJsonPath>
  *
+ * The dev deployment's container sets NODE_ENV=production
+ * (k8s/cc-web-deploy.yml), so there set it explicitly for this command:
+ *
+ *   NODE_ENV=development npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJsonPath>
+ *
  * The OCR file is a MistralOcrResult as JSON, such as
  * tests/pdf-extraction/fixtures/sample-ocr.json. It prints the run ID and how
  * the run ended, and never any content of the document.

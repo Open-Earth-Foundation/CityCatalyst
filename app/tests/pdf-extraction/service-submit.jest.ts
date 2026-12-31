@@ -544,6 +544,12 @@ describe("submitExtraction", () => {
           data: Buffer.from(`year,total\n2024,${randomUUID()}\n`),
         }),
     ],
+    // A concept-note attachment: the ingest pool does not reuse one either
+    // until it is marked as a city document.
+    [
+      "that is a concept-note attachment",
+      () => pdfInOwnCity({ visibility: "run" }),
+    ],
   ])(
     "answers 409 document_unavailable for a document %s, and saves nothing",
     async (_case, createDocument) => {

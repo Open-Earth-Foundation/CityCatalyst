@@ -431,7 +431,7 @@ Submit checks in this order and stops at the first check that fails:
 2. a session (401), before the body is checked, so an anonymous caller cannot tell an existing document from a missing one;
 3. the request schema (400 `invalid_request`, also for a body that is not JSON);
 4. the document: 404 when it does not exist, 403 without access to it;
-5. its availability (409 `document_unavailable`: withdrawn, superseded, purged or not a PDF);
+5. its availability (409 `document_unavailable`: withdrawn, superseded, purged, not a PDF, or a concept-note attachment, `visibility: "run"`, which the ingest pool does not reuse either until it is marked as a city document);
 6. its version (400 `unknown_document_version`; only version 1 exists);
 7. the destination, when `ingestItemId` is given (400 `unknown_destination`, 403 without access);
 8. the adapters (400 `no_adapter_for_category`, for a category with no adapter or with several);

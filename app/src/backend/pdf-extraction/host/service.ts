@@ -68,14 +68,17 @@ function parseRequest(request: unknown): ExtractionRequest {
 }
 
 /**
- * Active (neither withdrawn nor superseded), with its bytes, and a PDF by the
- * app's own file kind: the extension, else the first bytes.
+ * Active (neither withdrawn nor superseded), with its bytes, no concept-note
+ * attachment (`visibility: "run"`, which the ingest pool does not reuse either
+ * until it is marked as a city document), and a PDF by the app's own file
+ * kind: the extension, else the first bytes.
  */
 function isAvailablePdf(document: IngestDocumentRecord): boolean {
   return (
     (document.availability ?? "active") === "active" &&
     !document.withdrawnAt &&
     !document.bytesPurgedAt &&
+    document.visibility !== "run" &&
     detectCoarseFileKind(document.originalFileName, document.buffer) === "pdf"
   );
 }

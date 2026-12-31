@@ -70,7 +70,7 @@
  *       404:
  *         description: The PDF extractor is switched off, or the document does not exist
  *       409:
- *         description: document_unavailable (withdrawn, superseded, purged or not a PDF) or idempotency_key_reused (the key was used with other inputs)
+ *         description: document_unavailable (withdrawn, superseded, purged, not a PDF, or a concept-note attachment that is not a city document) or idempotency_key_reused (the key was used with other inputs)
  */
 import { type NextRequest, NextResponse } from "next/server";
 import { submitExtraction } from "@/backend/pdf-extraction/host/service";

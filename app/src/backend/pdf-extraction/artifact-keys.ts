@@ -5,7 +5,8 @@
 // attempt a key is the same for the same inputs.
 import { STAGES, type Stage } from "./contracts";
 
-const PREFIX = "pdf-extraction/runs";
+/** Every key of a run's objects starts with it. */
+export const KEY_PREFIX = "pdf-extraction/runs/";
 // Lower case only, so one run never has two prefixes.
 const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SOURCE_ARTIFACT_ID = /^[a-z0-9-]+$/;
@@ -18,7 +19,7 @@ function attemptPrefix(runId: string, attempt: number): string {
   if (!Number.isSafeInteger(attempt) || attempt < 1) {
     throw new Error("Invalid attempt for an artifact key");
   }
-  return `${PREFIX}/${runId}/attempt-${attempt}`;
+  return `${KEY_PREFIX}${runId}/attempt-${attempt}`;
 }
 
 /** A stage artifact of one attempt: `pdf-extraction/runs/<runId>/attempt-<n>/<stage>.json`. */

@@ -10,6 +10,7 @@ import InventoryFileStorageService, {
   isS3Configured,
 } from "@/backend/InventoryFileStorageService";
 import { logger } from "@/modules/shared";
+import { KEY_PREFIX } from "../artifact-keys";
 import {
   type ArtifactStore,
   decodeStoredJson,
@@ -22,6 +23,19 @@ function errorName(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
+/**
+ * Refuses, before any S3 call, a key that is not one of a run's: the bucket
+ * also holds users' inventory uploads, and an upload overwrites. The error
+ * does not repeat the key.
+ */
+function assertRunKey(key: string): void {
+  if (!key.startsWith(KEY_PREFIX)) {
+    throw new Error(
+      `The PDF extraction artifact store takes only keys under ${KEY_PREFIX}`,
+    );
+  }
+}
+
 /** Throws a configuration error when the bucket is not configured. */
 export function createS3ArtifactStore(): ArtifactStore {
   if (!isS3Configured()) {
@@ -32,6 +46,7 @@ export function createS3ArtifactStore(): ArtifactStore {
   }
   return {
     async putJson(key, value) {
+      assertRunKey(key);
       const { body, stored } = encodeStoredJson(key, value);
       try {
         await InventoryFileStorageService.putFile(
@@ -50,6 +65,7 @@ export function createS3ArtifactStore(): ArtifactStore {
     },
 
     async getJson(key, expectedSha256) {
+      assertRunKey(key);
       let body: Buffer;
       try {
         body = await InventoryFileStorageService.getFileBuffer(key);

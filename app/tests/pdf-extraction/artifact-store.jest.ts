@@ -386,4 +386,30 @@ describe("the S3 artifact store", () => {
     expect(putFile).not.toHaveBeenCalled();
     expect(getFileBuffer).not.toHaveBeenCalled();
   });
+
+  // The bucket also holds users' inventory uploads, and an upload overwrites.
+  it.each([
+    ["a key of another feature", "inventory/report-2024.xlsx"],
+    ["a key beside the runs", "pdf-extraction/other.json"],
+    ["the prefix without its slash", "pdf-extraction/runs"],
+    ["the prefix not at the start", `files/pdf-extraction/runs/${RUN_ID}`],
+    ["an empty key", ""],
+  ])(
+    "refuses %s on upload and on download, before any S3 call",
+    async (_name, badKey) => {
+      const store = createS3ArtifactStore();
+
+      for (const action of [
+        () => store.putJson(badKey, PAGE_TEXT),
+        () => store.getJson(badKey, "0".repeat(64)),
+      ]) {
+        const error = await errorOf(action);
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(ExtractionStageError);
+        expect((error as Error).message).toContain("pdf-extraction/runs/");
+      }
+      expect(putFile).not.toHaveBeenCalled();
+      expect(getFileBuffer).not.toHaveBeenCalled();
+    },
+  );
 });

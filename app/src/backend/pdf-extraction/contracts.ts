@@ -575,8 +575,9 @@ export type ObservationStatus = Extract<
  * scope. Stored. `not_searched`: no page. `partial`: some pages of the
  * document. `complete`: every page. `unknown`: code cannot establish what was
  * searched (no report for the field, only pages outside the document, or a
- * document whose page count is unknown). Complete coverage does not mean that
- * every value was extracted. `fieldCoverage` in coverage.ts decides it.
+ * document whose page count is unknown with pages reported). Complete
+ * coverage does not mean that every value was extracted. `fieldCoverage` in
+ * coverage.ts decides it.
  */
 export type CoverageState = "not_searched" | "partial" | "complete" | "unknown";
 
@@ -778,11 +779,15 @@ export interface ExtractionAdapter<Ctx = unknown> {
   fields: readonly AdapterField[];
   /** The context each observation prints next to its value and unit. */
   attributes: readonly AdapterAttribute[];
+  /**
+   * The adapter's domain checks, run on the observations once the core has
+   * checked them. The `acceptance` a check sees comes from the verifier's, the
+   * conversion's and the group check's issues only, not from the issues the
+   * checks raise (theirs or `invalid_component`): the core decides each
+   * observation's acceptance again once every check has run.
+   */
   checks: Array<(observations: StoredObservation[]) => IssueDraft[]>;
 }
-
-/** "<stage>:<jobId>:<attempt>" */
-export type ArtifactRef = string;
 
 /** The stages of a run, in the order it runs them. */
 export const STAGES = [
@@ -813,7 +818,8 @@ export interface ExtractionIssue {
   message: string;
 }
 
-// rawOutput is the raw value; the runner stores it and turns it into an ArtifactRef.
+// rawOutput is the raw value; the runner stores it with the extraction stage's
+// artifact, and the result's lineage names that artifact's row ID.
 export type ExtractionStep =
   | { state: "pending"; checkpoint: MethodCheckpoint }
   | {

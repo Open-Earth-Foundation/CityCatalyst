@@ -310,9 +310,10 @@ describe("the contract's worked examples", () => {
     ]);
   });
 
-  // The contract's table has these values verified. The core leaves a value
-  // whose reading the field does not accept inconclusive
-  // (`interpretation_flagged`); the issue is `excluded`, so nobody looks again.
+  // The contract's table shows these values inconclusive
+  // (`interpretation_flagged`, kind `excluded`) with their unit and scope
+  // verified: the core leaves a value whose reading the field does not accept
+  // inconclusive, and the issue is `excluded`, so nobody looks again.
   it.each<[string, string, string, Partial<Interpretation>]>([
     [
       '"12 tCO2e for each resident" in an absolute emissions field',

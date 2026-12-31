@@ -410,7 +410,7 @@ In the two rejected rows the value is `inconclusive` because the field does not 
 
 A run's content is JSON in S3, and Postgres records where each object is. The database decides what exists (`host/run-output.ts`, `host/s3-artifact-store.ts`, `host/store.ts`).
 
-- **Bucket.** The app's shared file-upload bucket (`AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`), through `InventoryFileStorageService`, so its client, region and encryption apply. There is no new environment variable. Submitting needs no bucket; reading a stored result does.
+- **Bucket.** The app's shared file-upload bucket (`AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`), through `InventoryFileStorageService`, so its client, region and encryption apply. There is no new environment variable. Submitting needs no bucket; reading a stored result does. The bucket also holds users' inventory uploads, so the store refuses a key outside `pdf-extraction/runs/` before any S3 call.
 - **Keys** hold IDs only, never a document name or any text of the document, and every key names the attempt that wrote it (`artifact-keys.ts`):
   - `pdf-extraction/runs/<runId>/attempt-<n>/<stage>.json`: what one stage of one attempt produced (`request`, `extraction`, `parsing`, `verification`, `conversion`);
   - `pdf-extraction/runs/<runId>/attempt-<n>/source/<sourceArtifactId>.json`: the content of one source artifact of one attempt, today one page's OCR text;

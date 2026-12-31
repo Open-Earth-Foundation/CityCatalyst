@@ -401,6 +401,51 @@ describe("getRun and getRunResult", () => {
     ]);
   });
 
+  // The hash says the bytes are the ones recorded. The version and the run ID
+  // say they are a result this code reads, and of this run.
+  it.each([
+    [
+      "another contract version",
+      (stored: StoredResult) => ({ ...stored, contractVersion: "2" }),
+    ],
+    [
+      "another run's ID",
+      (stored: StoredResult) => ({ ...stored, runId: randomUUID() }),
+    ],
+    ["JSON null in place of a result", () => null],
+  ])(
+    "answers 503 result_unavailable on both calls when the stored object, whose hash is recorded, has %s, and logs only the run ID and the key",
+    async (_case, change) => {
+      const job = await completedRun();
+      const bytes = Buffer.from(
+        JSON.stringify(change(await storedResultOf(job))),
+      );
+      store.replaceBytes(job.resultKey!, bytes);
+      await db.models.PdfExtractionJob.update(
+        { resultSha256: sha256(bytes) },
+        { where: { id: job.id } },
+      );
+      const error = jest.spyOn(logger, "error");
+
+      const errors = await Promise.all(bothCalls(job.id).map(rejectionOf));
+
+      for (const thrown of errors) {
+        expect(thrown).toMatchObject({
+          status: 503,
+          code: "result_unavailable",
+          expose: true,
+        });
+      }
+      const lines = error.mock.calls.filter(
+        ([, message]) => message === "PDF extraction result unavailable",
+      );
+      expect(lines.map(([fields]) => fields)).toEqual([
+        { runId: job.id, key: job.resultKey },
+        { runId: job.id, key: job.resultKey },
+      ]);
+    },
+  );
+
   it("answers 503 result_unavailable on both calls when the store holds no object for the run", async () => {
     const job = await completedRun();
     const empty = new MemoryArtifactStore();

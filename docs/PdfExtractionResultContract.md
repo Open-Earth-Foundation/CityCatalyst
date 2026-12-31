@@ -21,7 +21,7 @@ A consumer of the extraction service should be able to tell, without guessing:
 
 1. **Each dimension answers one question.** Its values are mutually exclusive and collectively exhaustive (MECE).
 2. **Facts and actions are separate.** A verification outcome says what was established (`inconclusive`), never what to do next. Who resolves an inconclusive claim is said by the `kind` of its issue.
-3. **One source of truth.** Store only what cannot be derived. Anything derived is computed on read, so two fields can never contradict each other.
+3. **One source of truth.** Store only what cannot be derived. Anything derived is computed on read, so two fields can never contradict each other. [Stored and derived](#stored-and-derived) names the fields stored on purpose although they could be derived.
 4. **Ownership.** The model interprets what the source means. Code checks the cited passage or cell, that the reading of a number has the printed digits, the schema, and does the arithmetic; regex is used only for mechanical checks on digits, symbols, punctuation, whitespace and markup, never to read a word of any language. The adapter decides what each field and each attribute accepts. The table below says who owns what.
 5. **No artificial outcomes.** An empty result has no verification outcome; coverage and issues explain it.
 
@@ -244,7 +244,17 @@ An empty result is all zeros. Coverage, extraction and issues explain why it is 
 
 ### Stored and derived
 
-The stored result (`StoredResult`) holds only what cannot be derived: the claim outcomes at both levels, each observation's acceptance, the issues with their kind, the coverage of each field, the evidence with its `sourceArtifact`, the run's `sourceArtifacts`, the model's interpretation, the parsed and normalized values, and the lineage. The view (`ResultView`, built by `toResultView` in `result-view.ts`) adds on read each observation's status, each field's `extraction`, `coverage.pagesWithVerifiedEvidence`, `coverage.modelReportedReviewed`, `summary`, `reviewRequired` and `processingRequired`. So no two fields can contradict each other. A run's status (`RunStatus`) reports `summary`, `reviewRequired`, `processingRequired` and the view's `coverage` from its stored result; they are null until the run has one.
+**Fixed when the result is written.** The stored result (`StoredResult`) holds what the rules decided when the run ran, under the rule versions its job is pinned to, and what the model returned: the claim outcomes at both levels, each observation's `acceptance`, the issues with their `kind`, the coverage of each field, the evidence with its `sourceArtifact`, the run's `sourceArtifacts`, the model's interpretation, the parsed and normalized values, and the lineage. A later deployment does not change them.
+
+**Derived again on every read**, with the code deployed at the time of the read. The view (`ResultView`, built by `toResultView` in `result-view.ts`) adds each observation's status (`verification.status`), each field's `extraction`, `coverage.pagesWithVerifiedEvidence`, `coverage.modelReportedReviewed`, `summary`, `reviewRequired` and `processingRequired`. So no two fields can contradict each other. A change to a derivation in `result-view.ts` changes how every stored result reads, so it is a contract change. The observation status is also a verification rule: each stored `acceptance` was computed with it, so a change to `observationStatus` also needs a `VERIFY_RULE_VERSION` bump.
+
+Three stored fields could be derived, and are stored on purpose:
+
+- `issues[].kind`: a policy outcome (`issueKind`, see [Review](#review-derived)), fixed with the rule versions like `acceptance`.
+- `evidence[].documentId` and `evidence[].version`: the run's `source`, repeated so that each evidence item stays self-contained.
+- `sourceArtifacts[].storageRef`: the key of the artifact's stored content, which its `source` row also records.
+
+A run's status (`RunStatus`) reports `summary`, `reviewRequired`, `processingRequired` and the view's `coverage` from its stored result; they are null until the run has one.
 
 ## Provenance
 
@@ -411,7 +421,7 @@ A run's content is JSON in S3, and Postgres records where each object is. The da
 - **Tables** (migration `20261230120000-create-pdf-extraction-tables.cjs`). `PdfExtractionSubmission` holds a request and its idempotency key. `PdfExtractionJob` is one run of one adapter on one document version, pinned to its adapter, method, rule versions, prompt hashes and app version, with its status, attempts, timings, usage, error and the result's key and SHA-256. `PdfExtractionArtifact` records one stored object: its stage, attempt, key, SHA-256 and size, the rows whose content it read, and its outcome. The lease, heartbeat and checkpoint columns wait for PR 3's worker. The tables hold no document content.
 - **Upload first, then the database.** Every object is uploaded before its row is written. An object without a row does not exist for readers. A later attempt writes keys of its own and leaves such an object behind.
 - **The result reference is set once.** `completeRun` refuses a run that already has a result before it uploads anything. It then uploads the result under the key of its attempt and, in one transaction with the `result` row, sets the job's result key and SHA-256, its usage and `completed`, only on a job that has no result key yet. Two completions of different attempts can both pass the first check; the transaction then refuses the second, which records nothing, and its upload went to its own attempt's key, so the object the first one recorded keeps the bytes of its hash. What is left to PR 3's lease is one runner per attempt: two completions of one attempt share a key, and the loser's upload could replace the winner's object. A failed run stores no result.
-- **A read checks the hash.** The result is read with the key and SHA-256 its job row records, never with a key built from the caller's run ID. A missing object, a failed download, bytes with another SHA-256 or bytes that are not JSON answer `503 result_unavailable`.
+- **A read checks the hash and what the bytes are.** The result is read with the key and SHA-256 its job row records, never with a key built from the caller's run ID. A missing object, a failed download, bytes with another SHA-256, bytes that are not JSON, and a result whose `contractVersion` is not "1" or whose `runId` is not the run's answer `503 result_unavailable`.
 - **Lineage.** The result's `lineage.rawOutputRef`, `verificationRef` and `conversionRef` are the IDs of the `PdfExtractionArtifact` rows of the extraction, verification and conversion stages.
 - **Logs** name IDs and keys, never an object's content, the S3 client's message or any text of the document.
 

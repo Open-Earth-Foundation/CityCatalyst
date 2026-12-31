@@ -27,6 +27,11 @@ import { extractionState } from "./coverage";
  * A claim whose check does not apply counts for nothing. With no claim whose
  * check applies nothing was established, so the observation is `inconclusive`;
  * the core always checks the value, so it never stores such an observation.
+ *
+ * The core also uses this status when it decides an observation's stored
+ * `acceptance` (pipeline.ts), so changing it is a change of the verification
+ * rules: it needs a `VERIFY_RULE_VERSION` bump, since every stored acceptance
+ * was computed with the status as it was.
  */
 export function observationStatus(
   observation: Pick<StoredObservation, "observationId" | "verification">,

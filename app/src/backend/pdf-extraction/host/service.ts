@@ -307,9 +307,23 @@ function resultUnavailable(job: PdfExtractionJob) {
 }
 
 /**
+ * Whether a value read from the store is a result this code reads, and of
+ * this run. The hash says only that the bytes are the ones recorded.
+ */
+function isStoredResultOf(
+  job: PdfExtractionJob,
+  value: unknown,
+): value is StoredResult {
+  if (typeof value !== "object" || value === null) return false;
+  const { contractVersion, runId } = value as Partial<StoredResult>;
+  return contractVersion === "1" && runId === job.id;
+}
+
+/**
  * The stored result of a completed run, read with the key and SHA-256 its
- * row records, never with a key built from the caller's run ID. The S3 store
- * is created only here, so a call that reads no result works without S3.
+ * row records, never with a key built from the caller's run ID, and only
+ * when it is of contract version "1" and of this run. The S3 store is created
+ * only here, so a call that reads no result works without S3.
  */
 async function readStoredResult(
   job: PdfExtractionJob,
@@ -317,11 +331,9 @@ async function readStoredResult(
 ): Promise<StoredResult> {
   if (!job.resultKey || !job.resultSha256) throw resultUnavailable(job);
   const store = deps?.store ?? createS3ArtifactStore();
+  let value: unknown;
   try {
-    return (await store.getJson(
-      job.resultKey,
-      job.resultSha256,
-    )) as StoredResult;
+    value = await store.getJson(job.resultKey, job.resultSha256);
   } catch (error) {
     if (
       error instanceof ExtractionStageError &&
@@ -331,6 +343,8 @@ async function readStoredResult(
     }
     throw error;
   }
+  if (!isStoredResultOf(job, value)) throw resultUnavailable(job);
+  return value;
 }
 
 function runRecordOf(job: PdfExtractionJob): RunRecord {

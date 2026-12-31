@@ -76,7 +76,7 @@ Per adapter field, for the requested scope (`full_document`, the only one), stor
 - `complete`: the valid pages cover every page of the document.
 - `partial`: the valid pages cover only part of it.
 
-`pagesReported` holds the valid pages, sorted, each once. A page before the first or past the last is dropped.
+`pagesReported` holds the valid pages, sorted, each once. A page before the first is dropped, and so is a page past the last when the document's page count is known. Without a page count no page can be checked against the end of the document, so a later page stays and the coverage is `unknown`.
 
 Keep apart what the method **reports** it searched (`pagesReported`) and what the system can **establish**. The view adds both on read, for the whole run: `coverage.modelReportedReviewed`, the distinct pages across every field's `pagesReported`, and `coverage.pagesWithVerifiedEvidence`, the distinct pages cited by a value whose `sourceArtifact` check verified. Complete coverage does not mean every relevant value was extracted.
 
@@ -94,8 +94,8 @@ Per claim, at two levels (see [Provenance](#provenance)): each claim outcome is 
 
 - `verified`: the applicable evidence checks passed.
 - `failed`: the evidence definitively fails to support the claim.
-- `inconclusive`: we tried and could not establish whether the claim is supported (for example a number the model cannot read, or a table quote that matches several cells).
-- `not_checked`: the check did not run. Today that is the `originalDocument` check of a claim read from OCR. A `sourceArtifact` check is never `not_checked`.
+- `inconclusive`: we tried and could not establish whether the claim is supported (for example a number the model cannot read, or a table quote that matches several cells). A value whose reading the field does not accept is `inconclusive` too (`interpretation_flagged`, kind `excluded`), even when its page supports it (see [Interpretation](#interpretation)).
+- `not_checked`: the check did not run. Today that is the `originalDocument` check of a claim read from OCR, and of a claim whose evidence has no single source artifact. A `sourceArtifact` check is never `not_checked`.
 - `not_applicable`: the check does not apply, at both levels: the unit of a notation such as "NO", and a unit printed with a text value. Neither describes an amount, so a notation's printed unit also raises no unit-reading issue.
 
 `verified` means the text is in the PDF where the model says, and the reading uses its digits. It does not say that the number is right, or that the unit, the scope or another attribute belongs to that value: the model ties them together, and code does not judge it.
@@ -135,7 +135,7 @@ How code checks every other claim, the `unit` and each attribute:
 
   So one evidence item for the value's cell can also support its unit, its scope, its year and its row label. A header or a row label cited as an item of its own takes a `null` locator: with the locator of the value it is not found, because a header is not in the value's row. "Residential buildings" verifies on the row "I.1.1 Residential buildings".
 
-- An attribute with `options` also needs a reading the adapter accepts, and a unit the model reads as `unclear` stays `inconclusive`. When the value itself is not `verified`, its other claims stay `inconclusive`.
+- An attribute with `options` also needs a reading the adapter accepts, and a unit the model reads as `unclear` stays `inconclusive`. When the check on the page does not verify the value, its other claims stay `inconclusive` unchecked: without a value on the page there is nothing for them to describe. A value that the page supports and an interpretation check then leaves `inconclusive` (`interpretation_flagged`, such as a reading the field does not accept) keeps its other claims as their own checks left them, so its unit and scope can be `verified`, as in the two rejected rows of [Worked examples](#worked-examples).
 - A scale is not a claim with a citation of its own: see `multiplier` under [Interpretation](#interpretation).
 
 Code does not judge whether the model tied a claim to the right value. These wrong results are `verified`, and stored when they are amounts. Each has a test:
@@ -240,6 +240,8 @@ Every issue has a `kind`, decided when the result is built (`issueKind` in `pipe
 }
 ```
 
+`verified + inconclusive + failed` and `accepted + rejected + undetermined` each add up to `observations`. The two counts are not independent: every rejected observation also counts as `inconclusive`, since the field does not accept its reading and that leaves its value `inconclusive` (`interpretation_flagged`, kind `excluded`) even when its page supports it.
+
 An empty result is all zeros. Coverage, extraction and issues explain why it is empty and whether anything is left to do.
 
 ### Stored and derived
@@ -254,7 +256,7 @@ Three stored fields could be derived, and are stored on purpose:
 - `evidence[].documentId` and `evidence[].version`: the run's `source`, repeated so that each evidence item stays self-contained.
 - `sourceArtifacts[].storageRef`: the key of the artifact's stored content, which its `source` row also records.
 
-A run's status (`RunStatus`) reports `summary`, `reviewRequired`, `processingRequired` and the view's `coverage` from its stored result; they are null until the run has one.
+A run's status (`RunStatus`) reports `summary`, `reviewRequired`, `processingRequired` and the view's `coverage` from its stored result; they are null until the run has one, and for a completed run whose content was purged (nothing purges in PR 2).
 
 ## Provenance
 
@@ -323,6 +325,8 @@ Today each page's OCR text is one `ocr` artifact, `p<page>-ocr`, whose `contentH
   "sourceArtifact": "p14-ocr-fixed"
 }
 ```
+
+This item assumes the method gave the model only `p14-ocr-fixed` for page 14. With both artifacts of the list above given, its `sourceArtifact` would be `null` (see the known limits below).
 
 - Code, not the model, gives each evidence item the ID of the one artifact of its page among those the method gave the model (`assignSourceArtifacts` in `provenance.ts`). A page with none or several gets `null`.
 - Code checks the quote against the run's page text.
@@ -418,7 +422,7 @@ A run's content is JSON in S3, and Postgres records where each object is. The da
 
   Two attempts never write one object. Within an attempt a key is the same for the same inputs.
 
-- **Tables** (migration `20261230120000-create-pdf-extraction-tables.cjs`). `PdfExtractionSubmission` holds a request and its idempotency key. `PdfExtractionJob` is one run of one adapter on one document version, pinned to its adapter, method, rule versions, prompt hashes and app version, with its status, attempts, timings, usage, error and the result's key and SHA-256. `PdfExtractionArtifact` records one stored object: its stage, attempt, key, SHA-256 and size, the rows whose content it read, and its outcome. The lease, heartbeat and checkpoint columns wait for PR 3's worker. The tables hold no document content.
+- **Tables** (migration `20261230120000-create-pdf-extraction-tables.cjs`). `PdfExtractionSubmission` holds a request and its idempotency key. `PdfExtractionJob` is one run of one adapter on one document version, pinned to its adapter, method, rule versions, prompt hashes and app version, with its status, attempts, timings, usage, error and the result's key and SHA-256. `PdfExtractionArtifact` records one stage output: its stage and attempt, the key, SHA-256 and size of its stored object when the stage saved content (a failed stage may have none), the rows whose content it read, and its outcome. The lease, heartbeat and checkpoint columns wait for PR 3's worker. The tables hold no document content.
 - **Upload first, then the database.** Every object is uploaded before its row is written. An object without a row does not exist for readers. A later attempt writes keys of its own and leaves such an object behind.
 - **The result reference is set once.** `completeRun` refuses a run that already has a result before it uploads anything. It then uploads the result under the key of its attempt and, in one transaction with the `result` row, sets the job's result key and SHA-256, its usage and `completed`, only on a job that has no result key yet. Two completions of different attempts can both pass the first check; the transaction then refuses the second, which records nothing, and its upload went to its own attempt's key, so the object the first one recorded keeps the bytes of its hash. What is left to PR 3's lease is one runner per attempt: two completions of one attempt share a key, and the loser's upload could replace the winner's object. A failed run stores no result.
 - **A read checks the hash and what the bytes are.** The result is read with the key and SHA-256 its job row records, never with a key built from the caller's run ID. A missing object, a failed download, bytes with another SHA-256, bytes that are not JSON, and a result whose `contractVersion` is not "1" or whose `runId` is not the run's answer `503 result_unavailable`.
@@ -442,20 +446,20 @@ Submit checks in this order and stops at the first check that fails:
 1. the flag (404);
 2. a session (401), before the body is checked, so an anonymous caller cannot tell an existing document from a missing one;
 3. the request schema (400 `invalid_request`, also for a body that is not JSON);
-4. the document: 404 when it does not exist, 403 without access to it;
+4. the document: 404 when it does not exist; without access to it, 403, or 404 when its city, project or organization no longer resolves to an organization (`PermissionService.checkUserAccess`);
 5. its availability (409 `document_unavailable`: withdrawn, superseded, purged, not a PDF, or a concept-note attachment, `visibility: "run"`, which the ingest pool does not reuse either until it is marked as a city document);
 6. its version (400 `unknown_document_version`; only version 1 exists);
-7. the destination, when `ingestItemId` is given (400 `unknown_destination`, 403 without access);
+7. the destination, when `ingestItemId` is given (400 `unknown_destination`; without access, 403 or 404 as for the document);
 8. the adapters (400 `no_adapter_for_category`, for a category with no adapter or with several);
 9. each adapter's context schema (400 `invalid_context`).
 
 Retries are safe. The idempotency key is unique per access scope (the document's city, else its project, else its organization) and requesting module. The same key with the same inputs returns the first call's runs with their current statuses; the same key with other inputs answers 409 `idempotency_key_reused` and queues nothing. A submission and its jobs are saved in one transaction.
 
-Status and result check access again on every call, so access lost after the submission denies the read: the flag (404), a session (401), the run (404 `run_not_found`), access to its document (403), then a withdrawn document (403 `document_unavailable`; a superseded one stays readable). The result also answers 409 `run_not_completed` before the run completed (a failed run never does) and 410 `result_purged` once its content was purged. Both answer 503 `result_unavailable` when the stored result cannot be read as recorded (see [Storage](#storage)).
+Status and result check access again on every call, so access lost after the submission denies the read: the flag (404), a session (401), the run (404 `run_not_found`), access to its document (403, or 404 when its scope no longer resolves, as on submit), then a withdrawn document (403 `document_unavailable`; a superseded one stays readable). The result also answers 409 `run_not_completed` before the run completed (a failed run never does) and 410 `result_purged` once its content was purged; the status of such a run still answers, with `summary`, `reviewRequired`, `processingRequired` and `coverage` null. Nothing purges in PR 2. Both answer 503 `result_unavailable` when the stored result cannot be read as recorded (see [Storage](#storage)).
 
 A job stays `queued` until PR 3's worker runs it. For a demonstration, `scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJson>` runs one queued job with the replay method and a saved OCR file, and stores its artifacts and result in S3. It refuses `NODE_ENV=production`.
 
-On the dev cluster, run it as a one-off Job from the full image, `ghcr.io/open-earth-foundation/citycatalyst:latest` (Dockerfile target `full-build`), modelled on `k8s/cc-create-admin.yml` with `npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJson>` as its command (the image's working directory, `/app`, holds the repository's `app/`). That Job already sets `NODE_ENV=development` and reads the database settings from `cc-db-configmap`. Add the S3 variables `AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, with the values the web deployment gets from `kubectl set env` in `.github/workflows/web-develop.yml`; no manifest in `k8s/` provides them. Keep the keys out of any committed file. The full image holds `tests/`, so the OCR file can be `tests/pdf-extraction/fixtures/sample-ocr.json`. The web pod (`k8s/cc-web-deploy.yml`) cannot run the script: its image, `citycatalyst-web` (target `release`), has no `scripts/`, no `tsx` and no `tests/`.
+On the dev cluster, run it as a one-off Job from the full image, `ghcr.io/open-earth-foundation/citycatalyst:latest` (Dockerfile target `full-build`), modelled on `k8s/cc-create-admin.yml` with `npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJson>` as its command (the image's working directory, `/app`, holds the repository's `app/`). That Job already sets `NODE_ENV=development` and reads the database settings from `cc-db-configmap`. Set `restartPolicy: Never` in place of its `OnFailure`, and `backoffLimit: 0`: the script exits 1 on every refusal, so a restart or a retry only repeats it. Add the S3 variables `AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, with the values the web deployment gets from `kubectl set env` in `.github/workflows/web-develop.yml`; no manifest in `k8s/` provides them. Keep the keys out of any committed file. The full image holds `tests/`, so the OCR file can be `tests/pdf-extraction/fixtures/sample-ocr.json`. The web pod (`k8s/cc-web-deploy.yml`) cannot run the script: its image, `citycatalyst-web` (target `release`), has no `scripts/`, no `tsx` and no `tests/`.
 
 ## Reading a result
 
@@ -508,7 +512,7 @@ A module submits a run (`POST /runs`, or `submitExtraction` in `host/service.ts`
 - `timings`: `queuedAt`, `startedAt` (the start of the first attempt) and `completedAt` (when the run completed or failed), as ISO 8601 times or `null` until they happen; `queueWaitMs` from queued to started and `activeMs` from started to the end, `null` until both times are known.
 - `usage`: the model, its prompt and completion tokens, the estimated cost in US dollars as a decimal string (`null` when the price table has no price for the model) and the price table's version. It is `null` until the run completed. The replay method calls no model, so its usage is all zeros.
 - `failure`: `{ code, message }` for a failed run, with a `FailureCode` and a fixed message; `null` otherwise.
-- `summary`, `reviewRequired`, `processingRequired` and `coverage`: what the stored result implies (see [Summary](#summary-derived) and [Review](#review-derived)), `null` until the run has a result.
+- `summary`, `reviewRequired`, `processingRequired` and `coverage`: what the stored result implies (see [Summary](#summary-derived) and [Review](#review-derived)), `null` until the run has a result, and for a completed run whose content was purged (nothing purges in PR 2).
 - `resultRef`: `extraction-result:<runId>` once the run completed, else `null`. It names the run's result and is the reference the completion notification carries, which the job records as pending and this ticket does not deliver. It is no URL and no storage key: the result is read with `GET /runs/{runId}/result`.
 
 ### The result
@@ -692,7 +696,7 @@ How a second reading (PR 3) records its outcome against a result that is set onc
 | `RunStatus.reviewRequired`                                                               | derived on read: true only when an issue has kind `human_judgment`                                                                                                                                                                                                                                                  |
 | `RunStatus.processingRequired`                                                           | derived on read: true for a `processing` issue or a field whose coverage is not `complete`; no longer for a result with no observation                                                                                                                                                                              |
 | `FieldCoverage.state` `found`, `not_found_in_scope`, `not_searched`, and `pagesSearched` | split into `coverage` (stored, with `pagesReported`) and `extraction` (derived)                                                                                                                                                                                                                                     |
-| `coverage.modelReportedReviewed`, `coverage.pagesWithVerifiedEvidence`                   | derived on read; `modelReportedReviewed` no longer counts a page outside the document                                                                                                                                                                                                                               |
+| `coverage.modelReportedReviewed`, `coverage.pagesWithVerifiedEvidence`                   | derived on read; `modelReportedReviewed` no longer counts a page before the first, nor one past the last when the page count is known                                                                                                                                                                               |
 | `interpretation.statement` (3 values), `quantity` (single value or null)                 | in code: `unclear` added, `quantity` a set or null, `sign`, `number`, `readings`, `unit` and `multiplier` (with `printed.scale`) added in PR 1                                                                                                                                                                      |
 | `interpretation_flagged` issue, `acceptedQuantities`                                     | `accepts: { statements, quantities }` on the field. A reading outside it still raises `interpretation_flagged` on the value; the stored `acceptance` decides whether the observation is rejected, and an issue is `excluded` exactly when its observation is rejected, except `unsupported_unit` for a printed unit |
 | evidence `kind` `text` or `table`                                                        | unchanged, plus `sourceArtifact` (an id in the run's `sourceArtifacts`, or null); PR 3 adds `locator.boundingBox`                                                                                                                                                                                                   |

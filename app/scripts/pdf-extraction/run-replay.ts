@@ -6,10 +6,20 @@
  *
  *   npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJsonPath>
  *
- * The dev deployment's container sets NODE_ENV=production
- * (k8s/cc-web-deploy.yml), so there set it explicitly for this command:
+ * On the dev cluster, run it as a one-off Job from the full image,
+ * ghcr.io/open-earth-foundation/citycatalyst:latest (Dockerfile target
+ * full-build), modelled on k8s/cc-create-admin.yml with the command above in
+ * place of its own: the image's working directory, /app, holds the repository's
+ * app/. That Job already sets NODE_ENV=development and reads the database
+ * settings from cc-db-configmap. Add the S3 variables
+ * AWS_FILE_UPLOAD_S3_BUCKET_ID, AWS_FILE_UPLOAD_REGION, AWS_ACCESS_KEY_ID and
+ * AWS_SECRET_ACCESS_KEY, with the values the web deployment gets from
+ * `kubectl set env` in .github/workflows/web-develop.yml; no manifest in k8s/
+ * provides them. Keep the keys out of any committed file. The full image holds
+ * tests/, so the OCR file can be the sample fixture below.
  *
- *   NODE_ENV=development npx tsx scripts/pdf-extraction/run-replay.ts <runId> <savedOcrJsonPath>
+ * The web pod (k8s/cc-web-deploy.yml) cannot run this script: its image,
+ * citycatalyst-web (target release), has no scripts/, no tsx and no tests/.
  *
  * The OCR file is a MistralOcrResult as JSON, such as
  * tests/pdf-extraction/fixtures/sample-ocr.json. It prints the run ID and how

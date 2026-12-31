@@ -241,12 +241,12 @@ describe("saving a run's output", () => {
     ]);
     const keys = [
       stageKey(job.id, 1, "request"),
-      sourceKey(job.id, "p1-ocr"),
+      sourceKey(job.id, 1, "p1-ocr"),
       stageKey(job.id, 1, "extraction"),
       stageKey(job.id, 1, "parsing"),
       stageKey(job.id, 1, "verification"),
       stageKey(job.id, 1, "conversion"),
-      resultKey(job.id),
+      resultKey(job.id, 1),
     ];
     expect(rows.map((row) => row.storageKey)).toEqual(keys);
     expect([...store.keys()].sort()).toEqual([...keys].sort());
@@ -318,7 +318,7 @@ describe("saving a run's output", () => {
       sourceArtifacts: [
         {
           ...pageText.sourceArtifacts[0],
-          storageRef: sourceKey(job.id, "p1-ocr"),
+          storageRef: sourceKey(job.id, 1, "p1-ocr"),
         },
       ],
       usage: { model: savedResponse.model, ...savedResponse.usage },
@@ -336,7 +336,7 @@ describe("saving a run's output", () => {
     expect(saved).toMatchObject({
       status: "completed",
       attemptCount: 1,
-      resultKey: resultKey(job.id),
+      resultKey: resultKey(job.id, 1),
       resultSha256: result.contentSha256,
       usage: estimateCost({
         model: savedResponse.model,
@@ -375,7 +375,7 @@ describe("saving a run's output", () => {
     )) as StoredResult;
     const sourceArtifacts = pageText.sourceArtifacts.map((artifact) => ({
       ...artifact,
-      storageRef: sourceKey(job.id, artifact.id),
+      storageRef: sourceKey(job.id, 1, artifact.id),
     }));
     const parsed = parseCandidates(ghgiAdapter, savedResponse.envelope.data);
     const verification = verifyObservations(
@@ -441,6 +441,63 @@ describe("saving a run's output", () => {
     expect(await rowsOf(job.id)).toHaveLength(rowCount);
   });
 
+  // Two runners of one job, each on its own attempt, can both pass the check
+  // before the upload. The update inside the transaction is then what refuses
+  // the second, and its upload goes to a key of its own attempt.
+  it("refuses a second completion that passed the check before its upload, and keeps the first attempt's result object", async () => {
+    const job = await queuedJob();
+    const store = new MemoryArtifactStore();
+    await runReplayJob(job, depsWith(store));
+    const before = await jobRow(job.id);
+    const bytes = store.bytesOf(before.resultKey!);
+    const keysBefore = store.keys();
+    const stored = (await store.getJson(
+      before.resultKey!,
+      before.resultSha256!,
+    )) as StoredResult;
+    const resultRows = async () =>
+      (await rowsOf(job.id))
+        .filter((row) => row.stage === "result")
+        .map((row) => [row.attempt, row.storageKey]);
+    const resultsBefore = await resultRows();
+    // The job as a runner of a second attempt holds it: started before the
+    // first attempt completed.
+    const second = db.models.PdfExtractionJob.build(
+      { ...before.get(), attemptCount: 2, resultKey: null, resultSha256: null },
+      { isNewRecord: false },
+    );
+    // Its check before the upload read the job before the first completion.
+    const check = jest
+      .spyOn(db.models.PdfExtractionJob, "findByPk")
+      .mockResolvedValueOnce(second as never);
+    const other = {
+      result: {
+        ...stored,
+        lineage: { ...stored.lineage, rawOutputRef: randomUUID() },
+      },
+      usage: before.usage!,
+    };
+
+    try {
+      await expect(
+        completeRun(second, other, { store, now: steppingClock() }),
+      ).rejects.toThrow("already has a result");
+      expect(check).toHaveBeenCalledTimes(1);
+    } finally {
+      check.mockRestore();
+    }
+
+    expect((await jobRow(job.id)).get()).toEqual(before.get());
+    expect(await resultRows()).toEqual(resultsBefore);
+    expect(resultsBefore).toEqual([[1, resultKey(job.id, 1)]]);
+    // The second upload went to its attempt's key, which no row points at.
+    expect(store.keys()).toEqual([...keysBefore, resultKey(job.id, 2)]);
+    expect(store.bytesOf(resultKey(job.id, 1))).toEqual(bytes);
+    expect(
+      await store.getJson(before.resultKey!, before.resultSha256!),
+    ).toEqual(stored);
+  });
+
   it.each([
     [
       "the job update",
@@ -485,7 +542,7 @@ describe("saving a run's output", () => {
       expect(failed).toBe(true);
 
       // The object was uploaded; no row points at it, so it does not exist.
-      expect(store.keys()).toContain(resultKey(job.id));
+      expect(store.keys()).toContain(resultKey(job.id, 1));
       await expectNotCompleted(job.id);
 
       expect(
@@ -496,13 +553,26 @@ describe("saving a run's output", () => {
       ).toBe("completed");
 
       const saved = await jobRow(job.id);
-      expect(saved).toMatchObject({ status: "completed", attemptCount: 2 });
+      expect(saved).toMatchObject({
+        status: "completed",
+        attemptCount: 2,
+        resultKey: resultKey(job.id, 2),
+      });
       // The run started with its first attempt.
       expect(saved.startedAt).toEqual(new Date(CLOCK_START + 1000));
       const rows = await rowsOf(job.id);
       const results = rows.filter((row) => row.stage === "result");
       expect(results.map((row) => row.attempt)).toEqual([2]);
       expect(results[0].contentSha256).toBe(saved.resultSha256);
+      // Each attempt stored its page text under its own key.
+      expect(
+        rows
+          .filter((row) => row.stage === "source")
+          .map((row) => [row.attempt, row.storageKey]),
+      ).toEqual([
+        [1, sourceKey(job.id, 1, "p1-ocr")],
+        [2, sourceKey(job.id, 2, "p1-ocr")],
+      ]);
       const stored = (await store.getJson(
         saved.resultKey!,
         saved.resultSha256!,
@@ -521,7 +591,7 @@ describe("saving a run's output", () => {
     const memory = new MemoryArtifactStore();
     const store: ArtifactStore = {
       putJson: (key, value) =>
-        key === resultKey(job.id)
+        key === resultKey(job.id, 1)
           ? Promise.reject(new Error(`Could not store the object ${key}`))
           : memory.putJson(key, value),
       getJson: (key, expected) => memory.getJson(key, expected),
@@ -532,7 +602,7 @@ describe("saving a run's output", () => {
     );
 
     await expectNotCompleted(job.id);
-    expect(memory.keys()).not.toContain(resultKey(job.id));
+    expect(memory.keys()).not.toContain(resultKey(job.id, 1));
   });
 
   it("failRun records the failure with its message and writes no object", async () => {
@@ -591,14 +661,14 @@ describe("saving a run's output", () => {
       ]),
     ).toEqual([
       ["request", "ok", null, stageKey(job.id, 1, "request")],
-      ["source", "ok", null, sourceKey(job.id, "p1-ocr")],
+      ["source", "ok", null, sourceKey(job.id, 1, "p1-ocr")],
       ["extraction", "failed", "no_saved_response", null],
     ]);
     const failedRow = rows[2];
     expect([failedRow.contentSha256, failedRow.byteSize]).toEqual([null, null]);
     expect(failedRow.inputArtifactIds).toEqual([rows[0].id, rows[1].id]);
     expect([...store.keys()].sort()).toEqual(
-      [stageKey(job.id, 1, "request"), sourceKey(job.id, "p1-ocr")].sort(),
+      [stageKey(job.id, 1, "request"), sourceKey(job.id, 1, "p1-ocr")].sort(),
     );
   });
 

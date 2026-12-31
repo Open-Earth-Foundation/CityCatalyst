@@ -2,9 +2,11 @@
  * Saves what a run produces. Every object goes to the artifact store first,
  * then the database records its key, SHA-256 and size. The database decides
  * what exists: an object whose row was never written does not exist for
- * readers, and a retry overwrites it under the same key. PR 3's runner calls
- * these functions; in PR 2 the replay path does (replay-run.ts). Nothing here
- * logs, and the database holds no document content.
+ * readers. Every key names the attempt that wrote it (artifact-keys.ts), so a
+ * retry of a stage overwrites only its own attempt's object, and another
+ * attempt never replaces an object a row records. PR 3's runner calls these
+ * functions; in PR 2 the replay path does (replay-run.ts). Nothing here logs,
+ * and the database holds no document content.
  */
 import { db } from "@/models";
 import type { PdfExtractionArtifact } from "@/models/PdfExtractionArtifact";
@@ -39,8 +41,8 @@ const hasResult = (runId: string) =>
 
 /**
  * Stores the content of each source artifact of an attempt, such as a page's
- * text, then records one `source` row per artifact. Returns the artifacts with
- * `storageRef`, the key of their stored content.
+ * text, under the attempt's keys, then records one `source` row per artifact.
+ * Returns the artifacts with `storageRef`, the key of their stored content.
  */
 export async function saveSourceArtifacts(
   job: PdfExtractionJob,
@@ -48,8 +50,9 @@ export async function saveSourceArtifacts(
   artifacts: Array<{ artifact: SourceArtifact; content: unknown }>,
   deps: RunOutputDeps,
 ): Promise<SourceArtifact[]> {
-  // An ID is the object's key: two artifacts with one ID would overwrite each
-  // other's content and leave a row whose hash is not of its object.
+  // Within an attempt an ID is the object's key: two artifacts with one ID
+  // would overwrite each other's content and leave a row whose hash is not of
+  // its object.
   const ids = artifacts.map(({ artifact }) => artifact.id);
   if (new Set(ids).size !== ids.length) {
     throw new Error("Each source artifact of a run needs its own ID");
@@ -57,7 +60,7 @@ export async function saveSourceArtifacts(
   const startedAt = deps.now();
   const stored = await Promise.all(
     artifacts.map(({ artifact, content }) =>
-      deps.store.putJson(sourceKey(job.id, artifact.id), content),
+      deps.store.putJson(sourceKey(job.id, attempt, artifact.id), content),
     ),
   );
   const durationMs = elapsedMs(startedAt, deps.now());
@@ -137,16 +140,19 @@ export async function saveStageArtifact(
 }
 
 /**
- * Stores the checked result as `result.json`, then, in one transaction, sets
- * the job's result key and hash, its usage, `completed` and the pending
- * notification, and records the `result` row of the job's current attempt,
- * whose inputs are the result's lineage. The result key is set once. A run
- * that has one is refused before anything is uploaded, since the upload would
- * replace the object its recorded hash is of; the update touches only a job
- * without one, so of two completions at once the second throws and records
- * nothing, though its upload may already have replaced the first one's object.
- * PR 3's lease keeps one runner per job. A failed upload or transaction
- * leaves the job as it was.
+ * Stores the checked result under the key of the job's attempt, then, in one
+ * transaction, sets the job's result key and hash, its usage, `completed` and
+ * the pending notification, and records the `result` row of that attempt,
+ * whose inputs are the result's lineage. `job` is the job as the runner's
+ * attempt holds it: its `attemptCount` is the attempt being completed.
+ *
+ * The result key is set once. A run that has one is refused before anything
+ * is uploaded. Two completions can still both pass that check; the update
+ * touches only a job without a result key, so the second throws and records
+ * nothing. Each attempt uploads to a key of its own, so the second upload
+ * never replaces the object whose hash the first recorded. Two completions of
+ * one attempt would share a key: PR 3's lease keeps one runner per attempt. A
+ * failed upload or transaction leaves the job as it was.
  */
 export async function completeRun(
   job: PdfExtractionJob,
@@ -158,13 +164,15 @@ export async function completeRun(
   if (input.result.runId !== job.id) {
     throw new Error(`The result is not of the run ${job.id}`);
   }
+  const attempt = job.attemptCount;
+  const key = resultKey(job.id, attempt);
   const startedAt = deps.now();
   const current = await db.models.PdfExtractionJob.findByPk(job.id, {
-    attributes: ["id", "attemptCount", "resultKey"],
+    attributes: ["id", "resultKey"],
   });
   if (!current || current.resultKey != null) throw hasResult(job.id);
 
-  const stored = await deps.store.putJson(resultKey(job.id), input.result);
+  const stored = await deps.store.putJson(key, input.result);
   const completedAt = deps.now();
   const { rawOutputRef, verificationRef, conversionRef } = input.result.lineage;
   await sequelize.transaction(async (transaction) => {
@@ -189,7 +197,7 @@ export async function completeRun(
     await db.models.PdfExtractionArtifact.create(
       {
         jobId: job.id,
-        attempt: current.attemptCount,
+        attempt,
         stage: "result",
         sourceArtifactId: null,
         storageKey: stored.key,

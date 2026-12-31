@@ -300,7 +300,7 @@ A run lists each text or image it gave to a model, once. For example, with an OC
 - `derivedFrom`: the artifact a corrected text came from. So we keep both the original and the corrected OCR.
 - Each artifact also records its `producer` (tool and version), a `contentHash` (the SHA-256 of its content) and a `storageRef`, the S3 key of its stored content (see [Storage](#storage)).
 
-Today each page's OCR text is one `ocr` artifact, `p<page>-ocr`, whose `contentHash` is the SHA-256 of the page's Markdown (`ocrArtifacts` in `page-text.ts`), and whose `storageRef` is the key of the stored page text, `pdf-extraction/runs/<runId>/source/p<page>-ocr.json`. That object is JSON, `{ page, text }`, so the SHA-256 its row records is not `contentHash`. The method says which of the run's artifacts it gave the model; replay, whose saved response does not say what the model read, lists all of them. The result keeps that list, each artifact once.
+Today each page's OCR text is one `ocr` artifact, `p<page>-ocr`, whose `contentHash` is the SHA-256 of the page's Markdown (`ocrArtifacts` in `page-text.ts`), and whose `storageRef` is the key of the stored page text, `pdf-extraction/runs/<runId>/attempt-<n>/source/p<page>-ocr.json`. That object is JSON, `{ page, text }`, so the SHA-256 its row records is not `contentHash`. The method says which of the run's artifacts it gave the model; replay, whose saved response does not say what the model read, lists all of them. The result keeps that list, each artifact once.
 
 ### 2. Evidence points to its artifact
 
@@ -401,16 +401,16 @@ In the two rejected rows the value is `inconclusive` because the field does not 
 A run's content is JSON in S3, and Postgres records where each object is. The database decides what exists (`host/run-output.ts`, `host/s3-artifact-store.ts`, `host/store.ts`).
 
 - **Bucket.** The app's shared file-upload bucket (`AWS_FILE_UPLOAD_S3_BUCKET_ID`, `AWS_FILE_UPLOAD_REGION`), through `InventoryFileStorageService`, so its client, region and encryption apply. There is no new environment variable. Submitting needs no bucket; reading a stored result does.
-- **Keys** hold IDs only, never a document name or any text of the document (`artifact-keys.ts`):
+- **Keys** hold IDs only, never a document name or any text of the document, and every key names the attempt that wrote it (`artifact-keys.ts`):
   - `pdf-extraction/runs/<runId>/attempt-<n>/<stage>.json`: what one stage of one attempt produced (`request`, `extraction`, `parsing`, `verification`, `conversion`);
-  - `pdf-extraction/runs/<runId>/source/<sourceArtifactId>.json`: the content of one source artifact, today one page's OCR text;
-  - `pdf-extraction/runs/<runId>/result.json`: the stored result.
+  - `pdf-extraction/runs/<runId>/attempt-<n>/source/<sourceArtifactId>.json`: the content of one source artifact of one attempt, today one page's OCR text;
+  - `pdf-extraction/runs/<runId>/attempt-<n>/result.json`: the stored result of the attempt that completed the run.
 
-  A key is the same for the same inputs, so a retry overwrites the object it replaces.
+  Two attempts never write one object. Within an attempt a key is the same for the same inputs.
 
 - **Tables** (migration `20261230120000-create-pdf-extraction-tables.cjs`). `PdfExtractionSubmission` holds a request and its idempotency key. `PdfExtractionJob` is one run of one adapter on one document version, pinned to its adapter, method, rule versions, prompt hashes and app version, with its status, attempts, timings, usage, error and the result's key and SHA-256. `PdfExtractionArtifact` records one stored object: its stage, attempt, key, SHA-256 and size, the rows whose content it read, and its outcome. The lease, heartbeat and checkpoint columns wait for PR 3's worker. The tables hold no document content.
-- **Upload first, then the database.** Every object is uploaded before its row is written. An object without a row does not exist for readers, and a retry overwrites it.
-- **The result reference is set once.** `completeRun` refuses a run that already has a result before it uploads anything. It then sets the job's result key and SHA-256, its usage and `completed` in one transaction with the `result` row, and only on a job that has no result key yet. A failed run stores no result.
+- **Upload first, then the database.** Every object is uploaded before its row is written. An object without a row does not exist for readers. A later attempt writes keys of its own and leaves such an object behind.
+- **The result reference is set once.** `completeRun` refuses a run that already has a result before it uploads anything. It then uploads the result under the key of its attempt and, in one transaction with the `result` row, sets the job's result key and SHA-256, its usage and `completed`, only on a job that has no result key yet. Two completions of different attempts can both pass the first check; the transaction then refuses the second, which records nothing, and its upload went to its own attempt's key, so the object the first one recorded keeps the bytes of its hash. What is left to PR 3's lease is one runner per attempt: two completions of one attempt share a key, and the loser's upload could replace the winner's object. A failed run stores no result.
 - **A read checks the hash.** The result is read with the key and SHA-256 its job row records, never with a key built from the caller's run ID. A missing object, a failed download, bytes with another SHA-256 or bytes that are not JSON answer `503 result_unavailable`.
 - **Lineage.** The result's `lineage.rawOutputRef`, `verificationRef` and `conversionRef` are the IDs of the `PdfExtractionArtifact` rows of the extraction, verification and conversion stages.
 - **Logs** name IDs and keys, never an object's content, the S3 client's message or any text of the document.

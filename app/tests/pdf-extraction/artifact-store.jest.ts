@@ -86,14 +86,25 @@ async function expectUnavailable(action: () => Promise<unknown>, key: string) {
 }
 
 describe("artifact keys", () => {
-  it("place each object under its run", () => {
+  it("place each object under its run and its attempt", () => {
     expect(stageKey(RUN_ID, 2, "verification")).toBe(
       `pdf-extraction/runs/${RUN_ID}/attempt-2/verification.json`,
     );
-    expect(sourceKey(RUN_ID, "p1-ocr")).toBe(
-      `pdf-extraction/runs/${RUN_ID}/source/p1-ocr.json`,
+    expect(sourceKey(RUN_ID, 2, "p1-ocr")).toBe(
+      `pdf-extraction/runs/${RUN_ID}/attempt-2/source/p1-ocr.json`,
     );
-    expect(resultKey(RUN_ID)).toBe(`pdf-extraction/runs/${RUN_ID}/result.json`);
+    expect(resultKey(RUN_ID, 2)).toBe(
+      `pdf-extraction/runs/${RUN_ID}/attempt-2/result.json`,
+    );
+  });
+
+  // Two attempts never write one object: the loser of two completions, or a
+  // second attempt's page text, cannot replace what another attempt recorded.
+  it("give two attempts of a run different keys", () => {
+    expect(sourceKey(RUN_ID, 1, "p1-ocr")).not.toBe(
+      sourceKey(RUN_ID, 2, "p1-ocr"),
+    );
+    expect(resultKey(RUN_ID, 1)).not.toBe(resultKey(RUN_ID, 2));
   });
 
   it("name every stage of a run", () => {
@@ -115,12 +126,12 @@ describe("artifact keys", () => {
   it("hold only the run ID, the attempt, the stage and the artifact ID", () => {
     const keys = [
       ...STAGES.map((stage) => stageKey(RUN_ID, 12, stage)),
-      sourceKey(RUN_ID, "p140-ocr"),
-      resultKey(RUN_ID),
+      sourceKey(RUN_ID, 12, "p140-ocr"),
+      resultKey(RUN_ID, 12),
     ];
     for (const key of keys)
       expect(key).toMatch(
-        /^pdf-extraction\/runs\/[0-9a-f-]{36}\/(attempt-\d+\/[a-z]+|source\/[a-z0-9-]+|result)\.json$/,
+        /^pdf-extraction\/runs\/[0-9a-f-]{36}\/attempt-\d+\/([a-z]+|source\/[a-z0-9-]+)\.json$/,
       );
   });
 
@@ -132,8 +143,8 @@ describe("artifact keys", () => {
     ["an empty ID", ""],
   ])("refuse %s as a run ID", (_name, runId) => {
     expect(() => stageKey(runId, 1, "request")).toThrow("Invalid run ID");
-    expect(() => sourceKey(runId, "p1-ocr")).toThrow("Invalid run ID");
-    expect(() => resultKey(runId)).toThrow("Invalid run ID");
+    expect(() => sourceKey(runId, 1, "p1-ocr")).toThrow("Invalid run ID");
+    expect(() => resultKey(runId, 1)).toThrow("Invalid run ID");
   });
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -142,6 +153,10 @@ describe("artifact keys", () => {
       expect(() => stageKey(RUN_ID, attempt, "request")).toThrow(
         "Invalid attempt",
       );
+      expect(() => sourceKey(RUN_ID, attempt, "p1-ocr")).toThrow(
+        "Invalid attempt",
+      );
+      expect(() => resultKey(RUN_ID, attempt)).toThrow("Invalid attempt");
     },
   );
 
@@ -162,13 +177,15 @@ describe("artifact keys", () => {
     ["an underscore", "p1_ocr"],
     ["an empty ID", ""],
   ])("refuse %s as a source artifact ID", (_name, id) => {
-    expect(() => sourceKey(RUN_ID, id)).toThrow("Invalid source artifact ID");
+    expect(() => sourceKey(RUN_ID, 1, id)).toThrow(
+      "Invalid source artifact ID",
+    );
   });
 
   it("do not repeat the input they refuse", () => {
     for (const build of [
-      () => sourceKey(RUN_ID, "Annual Report.pdf"),
-      () => resultKey("Annual Report.pdf"),
+      () => sourceKey(RUN_ID, 1, "Annual Report.pdf"),
+      () => resultKey("Annual Report.pdf", 1),
     ]) {
       expect(build).toThrow(Error);
       expect(build).not.toThrow(/Annual/);
@@ -177,7 +194,7 @@ describe("artifact keys", () => {
 });
 
 describe("the in-memory artifact store", () => {
-  const key = sourceKey(RUN_ID, "p1-ocr");
+  const key = sourceKey(RUN_ID, 1, "p1-ocr");
 
   it("returns the value it stored and the SHA-256 and size of its bytes", async () => {
     const store = new MemoryArtifactStore();
@@ -229,7 +246,7 @@ describe("the in-memory artifact store", () => {
     await expectUnavailable(() => store.getJson(key, sha256(broken)), key);
   });
 
-  it("overwrites an object stored again under its key, as a retry does", async () => {
+  it("overwrites an object stored again under its key", async () => {
     const store = new MemoryArtifactStore();
     const first = await store.putJson(key, PAGE_TEXT);
     const second = await store.putJson(key, { ...PAGE_TEXT, page: 2 });

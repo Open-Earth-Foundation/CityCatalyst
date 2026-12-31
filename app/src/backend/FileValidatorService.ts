@@ -3,7 +3,7 @@ import createHttpError from "http-errors";
 import { isC40ReportingToolWorkbook } from "@/backend/c40-workbook";
 import {
   cirisMissingEcrf3,
-  isCirisLegacyWorkbook,
+  cirisHasLegacySectorSheets,
   isCirisSheetList,
 } from "@/backend/ciris-workbook";
 import { isNiccdiesSheetList } from "@/backend/ingest/niccdies-workbook";
@@ -49,7 +49,7 @@ export interface ValidationResult {
   isCIRIS?: boolean;
   /** CIRIS-like workbook with no eCRF_3 tab (e.g. older packs). */
   cirisWithoutEcrf?: boolean;
-  /** CIRIS 2.0–2.4: no eCRF_3, but I–VI sector activity tabs are present. */
+  /** CIRIS read from its I–VI sector tabs. With isCIRIS it is 2.5+, which also has eCRF_3. */
   isCIRISLegacy?: boolean;
   /** C40 GPC reporting tool: Table A/B + I–VI activity tabs. */
   isC40ReportingTool?: boolean;
@@ -234,7 +234,6 @@ export default class FileValidatorService {
             isC40ReportingToolWorkbook(sourceNames));
         cirisWithoutEcrf =
           !isNICCDIES && !isC40ReportingTool && cirisMissingEcrf3(sourceNames);
-        isCIRISLegacy = cirisWithoutEcrf && isCirisLegacyWorkbook(sourceNames);
         isCIRIS =
           !isNICCDIES &&
           !isC40ReportingTool &&
@@ -242,6 +241,10 @@ export default class FileValidatorService {
           (parsedData.isCIRIS === true ||
             this.isCIRISFormat(parsedData) ||
             isCirisSheetList(sourceNames));
+        // CIRIS 2.5+ is read from its sector tabs too, not from eCRF_3.
+        isCIRISLegacy =
+          (cirisWithoutEcrf || isCIRIS) &&
+          cirisHasLegacySectorSheets(sourceNames);
         if (cirisWithoutEcrf && !isCIRISLegacy) {
           isCIRIS = false;
           errors.push(

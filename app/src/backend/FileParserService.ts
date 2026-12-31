@@ -7,10 +7,8 @@ import {
 } from "@/backend/c40-workbook";
 import {
   binaryExcelToXlsxBuffer,
-  cirisIppuSheetName,
   cirisMissingEcrf3,
   cirisSheetsToParse,
-  fillCirisIppuTotals,
   filterSpreadsheetToSheets,
   isCirisSheetList,
   isBinaryExcelWorkbook,
@@ -151,15 +149,7 @@ export default class FileParserService {
     );
 
     const sheets: ParsedSheet[] = [];
-    const names = workbook.worksheets.map((worksheet) => worksheet.name);
-    // Only used to complete eCRF_3 below, so it is not returned as a sheet.
-    const ippuName =
-      isCIRIS && preferEcrf3SheetName(names)
-        ? cirisIppuSheetName(names)
-        : undefined;
-
     workbook.worksheets.forEach((worksheet) => {
-      if (worksheet.name === ippuName) return;
       const headers: string[] = [];
       const rows: Record<string, string | number | null>[] = [];
       const rowNumbers: number[] = [];
@@ -266,19 +256,6 @@ export default class FileParserService {
       sheets.find((s) => sheetNameLooksLikeEcrf3(s.name)) ||
       sheets.find((s) => s.rows.length > 0) ||
       sheets[0];
-
-    if (ippuName && primarySheet) {
-      // Indexed by 1-based row and column, like the sheet itself.
-      const ippuRows: (string | number | null)[][] = [];
-      workbook.getWorksheet(ippuName)?.eachRow((row, rowNumber) => {
-        const cells: (string | number | null)[] = [];
-        row.eachCell((cell, col) => {
-          cells[col] = normalizeSpreadsheetCellValue(cell.value);
-        });
-        ippuRows[rowNumber] = cells;
-      });
-      fillCirisIppuTotals(primarySheet.headers, primarySheet.rows, ippuRows);
-    }
 
     return {
       sheets,

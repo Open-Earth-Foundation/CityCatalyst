@@ -9,7 +9,7 @@ import {
 import {
   cirisLegacySectorSheetNames,
   filterSpreadsheetToSheets,
-  isCirisLegacyWorkbook,
+  cirisHasLegacySectorSheets,
   listSpreadsheetSheetNames,
 } from "@/backend/ciris-workbook";
 import { normalizeSpreadsheetCellValue } from "@/backend/FileParserService";
@@ -82,13 +82,13 @@ function looksLikeGpcHeader(text: string): boolean {
 
 function isGhgGroup(group: string): boolean {
   const t = fold(group);
-  return /\bghgs?\b/.test(t) || /\bgeis?\b/.test(t);
+  return /\b(ghgs?|geis?|ges)\b/.test(t);
 }
 
 function isEfGroup(group: string, ghg: boolean): boolean {
   if (ghg) return false;
   const t = fold(group);
-  return /emission factor/.test(t) || /factor de emisi/.test(t);
+  return /emission factor|factor de emisi|facteurs? d.emission/.test(t);
 }
 
 function isBlankOrPlaceholder(text: string): boolean {
@@ -96,6 +96,7 @@ function isBlankOrPlaceholder(text: string): boolean {
   const t = fold(text);
   if (/^please select$/.test(t)) return true;
   if (/^seleccione$/.test(t)) return true;
+  if (/^(veuillez )?selectionner$/.test(t)) return true;
   if (text === "-" || text === "–" || text === "—" || /^x$/i.test(text)) {
     return true;
   }
@@ -126,7 +127,7 @@ function findHeaderRow(ws: Excel.Worksheet): { groupRow: number; fieldRow: numbe
   next.eachCell({ includeEmpty: false }, (cell) => {
     const t = cellText(cell.value);
     if (
-      /^(amount|cantidad|unit|unidad|sub-category|sub-categoria|activity|actividad|notation|notacion|alcance|clave)/i.test(
+      /^(amount|cantidad|quantite|unit|unidad|sub-category|sub-categoria|sous-categorie|activity|actividad|activite|notation|notacion|alcance|clave)/i.test(
         fold(t),
       )
     ) {
@@ -157,7 +158,7 @@ function mapHeaders(ws: Excel.Worksheet, header: { groupRow: number; fieldRow: n
     const groupCell = cellText(groupRow.getCell(c).value);
     const fieldRaw = cellText(fieldRow.getCell(c).value);
     // Same when the unmerged cells are left blank over a gas title (Nice 2018).
-    const isGasTitle = /^(co2(\(b\))?|ch4|n2o|total t?co2e)$/i.test(fieldRaw);
+    const isGasTitle = /^(co2(\(b\))?|ch4|n2o|total t?co2e|tco2e total)$/i.test(fieldRaw);
     const groupRaw =
       /^column\d+$/i.test(groupCell) || (!groupCell && isGasTitle)
         ? lastGroup
@@ -171,26 +172,29 @@ function mapHeaders(ws: Excel.Worksheet, header: { groupRow: number; fieldRow: n
     if (looksLikeGpcHeader(fieldRaw) || looksLikeGpcHeader(groupRaw)) {
       map.gpc = c;
     } else if (/^scope$|^alcance$/.test(field)) map.scope = c;
-    else if (/sub-category|subcategory|sub-categoria/.test(field)) {
+    else if (/sub-category|subcategory|sub-categoria|sous-categorie/.test(field)) {
       map.subcategory ??= c;
-    } else if (/^activity$|^actividad$/.test(field)) map.activity ??= c;
+    } else if (/^activit[ye]$|^actividad$/.test(field)) map.activity ??= c;
     else if (/^description$|^descripcion$/.test(field)) map.description ??= c;
     else if (
       /notation|notacion/.test(field) ||
       /notation|notacion|clave de nota/.test(group)
     ) {
       map.notation ??= c;
-    } else if (/^amount$|^cantidad$/.test(field)) map.amount ??= c;
+    } else if (/^amount$|^cantidad$|^quantite$/.test(field)) map.amount ??= c;
     else if (
-      /^(units?|unidad(es)?)$/.test(field) &&
+      /^(units?|unites?|unidad(es)?)$/.test(field) &&
       map.amount != null &&
       map.unit == null &&
       !efGroup
     ) {
       map.unit = c;
-    } else if (efGroup && /^(emission factor|factor de emision)$/.test(field)) {
+    } else if (
+      efGroup &&
+      /^(emission factor|factor de emision|facteurs? d.emissions?)$/.test(field)
+    ) {
       map.efName ??= c;
-    } else if (efGroup && /^(units?|unidad(es)?)$/.test(field)) {
+    } else if (efGroup && /^(units?|unites?|unidad(es)?)$/.test(field)) {
       map.efUnit ??= c;
     } else if (efGroup && /^co2$/.test(field) && !/b/.test(field)) map.efCO2 = c;
     else if (efGroup && /^ch4$/.test(field)) map.efCH4 = c;
@@ -208,11 +212,12 @@ function mapHeaders(ws: Excel.Worksheet, header: { groupRow: number; fieldRow: n
     } else if (ghg && /total/.test(field)) {
       map.totalCols!.push(c);
       map.total = c;
-    } else if (/^ad$|^da$/.test(field) && /quality|calidad/.test(group)) {
+    } else if (/^ad$|^da$/.test(field) && /quality|calidad|qualite/.test(group)) {
       map.adQuality = c;
     } else if (
       /description of method/.test(field) ||
-      /descripcion del metodo/.test(field)
+      /descripcion del metodo/.test(field) ||
+      /description de la methode/.test(field)
     ) {
       map.methods ??= c;
     } else if (/^source$|^fuente$/.test(field)) map.adSource ??= c;
@@ -524,8 +529,8 @@ export function cirisLegacyColumnMappings(
 }
 
 /**
- * CIRIS 2.0–2.4 and C40 reporting-tool Path A: activity rows live on I–VI
- * sector tabs, not eCRF_3. Results_Overview / Table B are totals checks.
+ * CIRIS (every version) and C40 reporting-tool Path A: activity rows are read
+ * from the I–VI sector tabs, not from eCRF_3. Results_Overview / Table B are totals checks.
  */
 export default class CirisLegacyImportService {
   public static async extractRows(buffer: Buffer): Promise<{
@@ -536,10 +541,10 @@ export default class CirisLegacyImportService {
     const sourceSheetNames = await listSpreadsheetSheetNames(buffer);
     const warnings: string[] = [];
     const isC40 = isC40ReportingToolWorkbook(sourceSheetNames);
-    if (!isCirisLegacyWorkbook(sourceSheetNames) && !isC40) {
+    if (!cirisHasLegacySectorSheets(sourceSheetNames) && !isC40) {
       return {
         rows: [],
-        warnings: ["Not a CIRIS 2.0–2.4 or C40 reporting-tool workbook"],
+        warnings: ["No CIRIS or C40 reporting-tool sector tabs in this workbook"],
         sourceSheetNames,
       };
     }

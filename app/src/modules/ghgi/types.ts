@@ -474,7 +474,7 @@ export interface ImportStatusResponse {
   importStatus: string;
   /** NICCDIES Path A uses a source→GPC mapping table instead of column mapping. */
   isNICCDIES?: boolean;
-  /** CIRIS 2.0–2.4 Path A: I–VI sector tabs, no eCRF_3. */
+  /** CIRIS Path A read from the I–VI sector tabs (all versions). */
   isCIRISLegacy?: boolean;
   /** C40 GPC reporting tool Path A: Table A/B + I–VI. */
   isC40ReportingTool?: boolean;

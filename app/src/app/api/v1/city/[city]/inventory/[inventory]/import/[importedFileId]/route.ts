@@ -739,7 +739,7 @@ export const GET = apiHandler(async (req: NextRequest, { session, params }) => {
             sourceFile: importedFile.originalFileName,
             formatDetected: isC40ReportingTool
               ? "C40 reporting tool"
-              : "CIRIS 2.0–2.4",
+              : "CIRIS",
             rowsFound: processing?.rowCount ?? importedFile.rowCount ?? 0,
             fieldsMapped: columns.filter((col) => col.interpretedAs).length,
           },

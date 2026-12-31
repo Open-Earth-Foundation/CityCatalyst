@@ -392,7 +392,7 @@ async function runUploadProcessingInBackground(
         Math.abs(importedSum - reportTotal) / Math.abs(reportTotal) > 0.01
       ) {
         cirisWarnings.push(
-          `eCRF_3 import total (${importedSum.toLocaleString()} tCO2e) differs from the CIRIS Report total (${reportTotal.toLocaleString()} tCO2e)`,
+          `Import total (${importedSum.toLocaleString()} tCO2e) differs from the CIRIS Report total (${reportTotal.toLocaleString()} tCO2e)`,
         );
       }
     }

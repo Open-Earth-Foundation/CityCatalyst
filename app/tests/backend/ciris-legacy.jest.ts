@@ -172,6 +172,96 @@ describe("CIRIS 2.0–2.4 sector adapter (CC-1456)", () => {
   });
 });
 
+describe("CIRIS 2.5+ with eCRF_3 (CC-1466)", () => {
+  it("reads the sector tabs, not eCRF_3", async () => {
+    const wb = new Excel.Workbook();
+    await wb.xlsx.load(
+      (await ciris24Fixture()) as unknown as Parameters<typeof wb.xlsx.load>[0],
+    );
+    // As in Toronto 2021: the diesel row moved, so eCRF_3 has it under I.1.2.
+    const ecrf3 = wb.addWorksheet("eCRF_3");
+    ecrf3.addRow([
+      "Inventory year",
+      "GPC ref. no.",
+      "CRF - Sector",
+      "CRF - Sub-sector",
+      "Scope",
+      "GHGs (metric tonnes CO2e) - Total CO2e",
+    ]);
+    ecrf3.addRow([2018, "I.1.2", "Stationary energy", "Residential", 2, 3468.25]);
+    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+
+    const validation = await FileValidatorService.validateFileStructure(
+      new File([new Uint8Array(buffer)], "Toronto_2021_CIRIS-2.5.xlsx"),
+    );
+    // Still CIRIS, so the Report check and the eCRF_1 details are kept.
+    expect(validation.isValid).toBe(true);
+    expect(validation.isCIRIS).toBe(true);
+    expect(classifyBulkInventoryFile(validation)).toEqual({
+      kind: "ciris-legacy",
+      detectedType: "ciris",
+    });
+    const { rows } = await CirisLegacyImportService.extractRows(buffer);
+    expect(rows.map((r) => [r.gpcRefNo, r.totalCO2e])).toEqual([
+      ["I.1.1", 3468.25],
+      ["I.1.2", null],
+    ]);
+  });
+});
+
+describe("French CIRIS sector tabs", () => {
+  it("reads the French headers and skips the placeholders", async () => {
+    const wb = new Excel.Workbook();
+    await wb.xlsx.load(
+      (await ciris24Fixture()) as unknown as Parameters<typeof wb.xlsx.load>[0],
+    );
+    const ws = wb.getWorksheet("I - Stationary")!;
+    const french: Record<string, string> = {
+      "GPC ref No.": "Num. de réf GPC",
+      "GHG Emissions Source": "Sources d'émissions de GES",
+      "Notation keys": "Clé de Notation",
+      "Activity data": "Données d'activité",
+      "Emission factor": "Facteur d'émission",
+      "GHGs (metric tonnes CO2e)": "GES (en tonnes de CO2e)",
+      "Data Quality": "Qualité",
+      "Sub-category": "Sous-catégorie",
+      Activity: "Activité",
+      Amount: "Quantité",
+      Unit: "Unité",
+      Units: "Unités",
+      "Total tCO2e": "tCO2e total",
+      AD: "DA",
+    };
+    for (const r of [12, 13]) {
+      ws.getRow(r).eachCell((cell) => {
+        cell.value = french[String(cell.value)] ?? cell.value;
+      });
+    }
+    ws.getCell(16, 7).value = "Veuillez sélectionner";
+    const { rows } = await CirisLegacyImportService.extractRows(
+      Buffer.from(await wb.xlsx.writeBuffer()),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      gpcRefNo: "I.1.1",
+      activityType: "Diesel oil",
+      activityAmount: 1283240.07,
+      activityUnit: "l (liter)",
+      totalCO2e: 3468.25,
+      co2: 3447.8,
+      emissionFactorDescription: "EF_Diesel",
+      emissionFactorUnit: "tCO2e/l (liter)",
+      emissionFactorCO2: 0.0026868,
+      activityDataQuality: "L",
+    });
+    expect(rows[1]).toMatchObject({
+      gpcRefNo: "I.1.2",
+      notationKey: "no-occurrance",
+      activityType: null,
+    });
+  });
+});
+
 describe("CIRIS sector tab formatted as an Excel table", () => {
   it("reads gases and factors under auto-named Column1, Column2… headers", async () => {
     const wb = new Excel.Workbook();

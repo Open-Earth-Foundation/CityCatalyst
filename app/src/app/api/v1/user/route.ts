@@ -10,6 +10,62 @@
  *     responses:
  *       200:
  *         description: User info returned.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [data]
+ *               properties:
+ *                 data:
+ *                   type: object
+ *                   required: [userId, role]
+ *                   properties:
+ *                     userId:
+ *                       type: string
+ *                       format: uuid
+ *                       description: The user id. Equals sub in platform identity tokens.
+ *                     name:
+ *                       type: string
+ *                       nullable: true
+ *                     email:
+ *                       type: string
+ *                       format: email
+ *                       nullable: true
+ *                     role:
+ *                       type: string
+ *                       enum: [admin, user]
+ *                       description: The platform role. admin is an Open Earth Foundation administrator.
+ *                     title:
+ *                       type: string
+ *                       nullable: true
+ *                     preferredLanguage:
+ *                       type: string
+ *                       nullable: true
+ *                     numberFormat:
+ *                       type: string
+ *                       nullable: true
+ *                     defaultInventoryId:
+ *                       type: string
+ *                       format: uuid
+ *                       nullable: true
+ *                     defaultCityId:
+ *                       type: string
+ *                       format: uuid
+ *                       nullable: true
+ *             examples:
+ *               user:
+ *                 summary: A signed-in user
+ *                 value:
+ *                   data:
+ *                     userId: "11111111-1111-4111-8111-111111111111"
+ *                     name: "Example User"
+ *                     email: "user@example.org"
+ *                     role: user
+ *                     title: "Sustainability lead"
+ *                     preferredLanguage: en
+ *                     numberFormat: "en-US"
+ *                     defaultInventoryId: "9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b"
+ *                     defaultCityId: "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f"
  *       401:
  *         description: Unauthorized.
  *       404:

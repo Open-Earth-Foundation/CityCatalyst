@@ -10,9 +10,9 @@ This repository subtree contains a single AI project. All contributions must opt
 
 ---
 
-## Cursor Agent Skills (project-level)
+## Shared agent skills
 
-This repo includes **project-level Cursor skills** under `../.cursor/skills/` from this subtree, which is the repository-root `.cursor/skills/` directory. These skills are available to anyone who checks out the repository and opens it in Cursor.
+The shared skills live in `../.agents/skills/` and work in Cursor, Codex, Kiro CLI and Claude Code. See the [root `AGENTS.md`](../AGENTS.md) before editing them.
 
 Skills included:
 

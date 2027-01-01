@@ -171,6 +171,8 @@ climate-advisor/service/tests/output/
 # Spec Kit (local personal workflow — do not publish)
 .specify/
 .cursor/skills/speckit-*/
+.agents/skills/speckit-*/
+.claude/skills/speckit-*/
 specs/
 
 .playwright-mcp/

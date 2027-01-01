@@ -8,6 +8,9 @@ import type { ParsedFileData } from "@/backend/FileParserService";
 import { activityDescriptionSample } from "@/util/activity-description-sample";
 
 const GHGS_TOTAL = "GHGs (metric tonnes CO2e) - Total CO2e";
+const GHGS_CO2 = "GHGs (metric tonnes CO2e) - CO2";
+const GHGS_CH4 = "GHGs (metric tonnes CO2e) - CH4";
+const GHGS_N2O = "GHGs (metric tonnes CO2e) - N2O";
 const EF_TOTAL = "Emission factor - Total CO2e";
 
 function sheet(row: Record<string, string | number | null>): ParsedFileData {
@@ -25,6 +28,9 @@ function sheet(row: Record<string, string | number | null>): ParsedFileData {
     "Activity data - Data Quality",
     "Emission factor - CO2",
     EF_TOTAL,
+    GHGS_CO2,
+    GHGS_CH4,
+    GHGS_N2O,
     GHGS_TOTAL,
   ];
   const parsedRow: Record<string, string | number | null> = {
@@ -41,6 +47,9 @@ function sheet(row: Record<string, string | number | null>): ParsedFileData {
     "Activity data - Data Quality": "H",
     "Emission factor - CO2": 0.42,
     [EF_TOTAL]: 0.5,
+    [GHGS_CO2]: null,
+    [GHGS_CH4]: null,
+    [GHGS_N2O]: null,
     [GHGS_TOTAL]: 4961667,
     ...row,
   };
@@ -138,6 +147,22 @@ describe("near-eCRF missing GPC ref", () => {
     expect(warnings).toEqual([]);
     expect(rows[0].notationKey).toBe("NE");
     expect(rows[0].gpcRefNo).toBe("I.1.2");
+  });
+
+  it("adds up the gases when the total is empty (CC-1466)", () => {
+    const { rows, warnings } = FormatAdapterService.extractNearEcrfRows(
+      sheet({
+        "GPC ref. no.": "IV.2",
+        [GHGS_CO2]: 3600,
+        [GHGS_CH4]: 4,
+        [GHGS_N2O]: 9,
+        [GHGS_TOTAL]: "",
+      }),
+    );
+    expect(warnings).toEqual([]);
+    expect(rows[0].gpcRefNo).toBe("IV.2");
+    expect(rows[0].totalCO2e).toBe(3613);
+    expect(rows[0].co2).toBe(3600);
   });
 
   it("warns when a labelled row has no emissions and no notation key", () => {

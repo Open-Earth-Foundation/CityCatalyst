@@ -296,7 +296,14 @@ export default class FormatAdapterService {
         idx >= 0 ? (row[h[idx]] ?? null) : null;
 
       const notation = this.strVal(get(notationIdx));
-      const totalCO2e = this.numVal(get(totalEmIdx));
+      let totalCO2e = this.numVal(get(totalEmIdx));
+      // Some eCRF exports leave the total of IV.2 rows blank although the gases
+      // are filled in. Those columns are in CO2e, so they add up to the total.
+      if (totalCO2e === null && /ghgs.*co2e/i.test(h[co2Idx] ?? "")) {
+        const gases = [co2Idx, ch4Idx, n2oIdx].map((i) => this.numVal(get(i)));
+        totalCO2e =
+          gases.reduce<number>((sum, gas) => sum + (gas ?? 0), 0) || null;
+      }
       const activityType = this.strVal(get(actTypeIdx));
       const scopeLabel = this.strVal(get(scopeIdx));
       const rawSectorVal = this.strVal(get(sectorIdx)) ?? "";

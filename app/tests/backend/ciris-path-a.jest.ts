@@ -2,16 +2,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "@jest/globals";
-import Excel from "exceljs";
 import {
   cirisMissingEcrf3,
   cirisSheetsToParse,
-  isCirisLegacyWorkbook,
+  cirisHasLegacySectorSheets,
   extractCirisCityContext,
   extractCirisDifferingSectors,
   extractCirisInventorySourceMetadata,
   extractCirisWorkbookTotalTonnes,
-  fillCirisIppuTotals,
   isCirisIgnorableHeader,
   isCirisSheetList,
   listSpreadsheetSheetNames,
@@ -173,7 +171,7 @@ describe("CC-1217 CIRIS Path A helpers", () => {
     expect(cirisMissingEcrf3(["eCRF_3", "Report", "CIRIS"])).toBe(false);
   });
 
-  it("treats I–VI sector tabs as a CIRIS 2.0–2.4 workbook", () => {
+  it("treats I–VI sector tabs as a workbook to read from its tabs", () => {
     const names = [
       "CIRIS",
       "I - Stationary",
@@ -185,7 +183,7 @@ describe("CC-1217 CIRIS Path A helpers", () => {
       "Results_Overview",
     ];
     expect(cirisMissingEcrf3(names)).toBe(true);
-    expect(isCirisLegacyWorkbook(names)).toBe(true);
+    expect(cirisHasLegacySectorSheets(names)).toBe(true);
     expect(cirisSheetsToParse(names)).toEqual(
       expect.arrayContaining([
         "I - Stationary",
@@ -269,55 +267,6 @@ describe("CC-1217 CIRIS Path A helpers", () => {
     const parsed = await FileParserService.parseXLSX(buffer);
     expect(parsed.primarySheet?.name).toMatch(/^eCRF_3$/i);
   }, 180000);
-});
-
-describe("CIRIS 2.5 industrial totals (CC-1456)", () => {
-  const GPC = "GPC ref. no.";
-  const TOTAL = "GHGs (metric tonnes CO2e) - Total CO2e";
-
-  /** Tab cells by 1-based row and column: B = reference, D/F = totals. */
-  function ippuTab(title: string): (string | number | null)[][] {
-    const rows: (string | number | null)[][] = [];
-    rows[13] = [null, null, "GPC ref No.", null, title, null, title];
-    rows[20] = [null, "T", "IV.1", null, 1, null, 547279];
-    rows[21] = [null, "T", "IV.2", null, null, null, null];
-    rows[22] = [null, "T", "IV.2", null, null, null, 8800];
-    return rows;
-  }
-
-  it.each(["Total tCO2e", "tCO2e total"])(
-    "takes IV totals from the last %s column of the tab",
-    (title) => {
-      const rows = [
-        { [GPC]: "IV.1", Row: 20, [TOTAL]: 4470 }, // stray number replaced
-        { [GPC]: "IV.2", Row: 21, [TOTAL]: 4470 }, // no tab total: use gases
-        { [GPC]: "IV.2", Row: 22, [TOTAL]: null }, // F-gases only
-        { [GPC]: "IV.1", Row: 22, [TOTAL]: 5 }, // another reference's row
-        { [GPC]: "I.1.1", Row: 20, [TOTAL]: 7 }, // not industrial
-      ];
-      fillCirisIppuTotals([GPC, "Row", TOTAL], rows, ippuTab(title));
-      expect(rows.map((row) => row[TOTAL])).toEqual([547279, null, 8800, 5, 7]);
-    },
-  );
-
-  it("fills eCRF_3 while parsing and does not return the tab", async () => {
-    const wb = new Excel.Workbook();
-    wb.addWorksheet("CIRIS");
-    const ecrf3 = wb.addWorksheet("eCRF_3");
-    ecrf3.addRow([GPC, "Row", TOTAL]);
-    ecrf3.addRow(["IV.1", 20, null]);
-    const tab = wb.addWorksheet("IV - IPPU");
-    ippuTab("Total tCO2e").forEach((cells, row) =>
-      cells.forEach((value, col) => {
-        if (col > 0) tab.getCell(row, col).value = value;
-      }),
-    );
-    const parsed = await FileParserService.parseXLSX(
-      Buffer.from(await wb.xlsx.writeBuffer()),
-    );
-    expect(parsed.primarySheet?.rows[0]?.[TOTAL]).toBe(547279);
-    expect(parsed.sheets.map((sheet) => sheet.name)).toEqual(["eCRF_3"]);
-  });
 });
 
 describe("CC-1217 full CIRIS workbooks (local Downloads)", () => {

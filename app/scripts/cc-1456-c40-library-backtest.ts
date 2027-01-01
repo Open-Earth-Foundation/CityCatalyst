@@ -20,7 +20,7 @@ import Excel from "exceljs";
 import { db } from "@/models";
 import { isC40ReportingToolWorkbook } from "@/backend/c40-workbook";
 import {
-  isCirisLegacyWorkbook,
+  cirisHasLegacySectorSheets,
   isCirisSheetList,
   listSpreadsheetSheetNames,
 } from "@/backend/ciris-workbook";
@@ -133,9 +133,19 @@ interface FileScore {
   basicPlusExport: number | null;
   basicPlusWithin1Pct: boolean | null;
   basicGapRefs: string;
+  /** Why BASIC misses the export; empty when it does not. */
+  basicMissReason?: string;
   message: string;
   ms: number;
 }
+
+/** BASIC misses caused by data missing from the file, traced by hand. */
+const INCOMPLETE_FILES: Array<[RegExp, string]> = [
+  [
+    /^Boston_2023_inventory_CIRIS-2\.5/,
+    "Import is incomplete: the file has no `I - Stationary` tab",
+  ],
+];
 
 export function argValue(flag: string): string | undefined {
   const i = process.argv.indexOf(flag);
@@ -199,7 +209,7 @@ export function csvEscape(value: unknown): string {
  * two calendar years ("2019-2020") under the first one; longer ranges
  * ("2019-2022") are filed under the last.
  */
-function yearFromLabel(label: string): number | null {
+export function yearFromLabel(label: string): number | null {
   const years = [...label.matchAll(/\b((?:19|20)\d{2})\b/g)].map((m) =>
     Number(m[1]),
   );
@@ -549,7 +559,7 @@ async function scoreOne(
       const names = await listSpreadsheetSheetNames(buffer);
       const knownLayout =
         isC40ReportingToolWorkbook(names) ||
-        isCirisLegacyWorkbook(names) ||
+        cirisHasLegacySectorSheets(names) ||
         isCirisSheetList(names) ||
         isNiccdiesSheetList(names);
       if (!knownLayout && buffer.length > 8 * 1024 * 1024) {
@@ -579,7 +589,7 @@ async function scoreOne(
           fileType: "xlsx",
           isC40ReportingTool: true,
         };
-      } else if (isCirisLegacyWorkbook(names)) {
+      } else if (cirisHasLegacySectorSheets(names)) {
         classified = {
           kind: "ciris-legacy",
           detectedType: "ciris_without_ecrf",
@@ -714,7 +724,14 @@ async function scoreOne(
           base.f1 = (2 * recall * precision) / (recall + precision);
         }
 
-        const gaps: Array<{ ref: string; delta: number }> = [];
+        // `key` is set when the export has no number for a reference we import.
+        const gaps: Array<{ ref: string; delta: number; key?: string }> = [];
+        for (const [ref, imp] of imported) {
+          const cell = exp.cells.get(ref);
+          if (cell?.kind === "number" && cell.value != null) continue;
+          if (!isBasicRef(ref) || isOmittedGPCReference(ref)) continue;
+          gaps.push({ ref, delta: imp.value, key: cell?.notation ?? "blank" });
+        }
         for (const ref of exportRefs) {
           const cell = exp.cells.get(ref)!;
           const imp = imported.get(ref);
@@ -738,11 +755,27 @@ async function scoreOne(
           }
         }
         if (base.basicWithin1Pct === false) {
-          base.basicGapRefs = gaps
-            .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+          const real = gaps
+            .filter((g) => Math.abs(g.delta) >= 1)
+            .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+          base.basicGapRefs = real
             .slice(0, 8)
-            .map((g) => `${g.ref}:${g.delta.toFixed(0)}`)
+            .map(
+              (g) =>
+                `${g.ref}:${g.delta.toFixed(0)}${g.key ? ` (export: ${g.key})` : ""}`,
+            )
             .join(";");
+          const keyed = real
+            .filter((g) => g.key)
+            .reduce((sum, g) => sum + g.delta, 0);
+          const differing = real.filter((g) => !g.key).length;
+          base.basicMissReason =
+            INCOMPLETE_FILES.find(([re]) => re.test(row.file))?.[1] ??
+            (exp.basic === 0
+              ? "Export BASIC total is 0"
+              : keyed !== 0 && withinTol(basicImport - keyed, exp.basic!)
+                ? "Export has a notation key where the file has a number"
+                : `Export has different values (${differing} references)`);
         }
       }
 
@@ -897,7 +930,7 @@ function writeReport(allScores: FileScore[]): string {
   lines.push("## Completeness (rows that had the field in the file)");
   lines.push("");
   lines.push(
-    "Denominator is rows that already had the field in the file. CIRIS 2.0–2.4 / C40: I–VI extract vs import. Not measured (—) for files read from eCRF_3 (CIRIS 2.5/2.6): there is no separate extract to compare the import with. The All measured column leaves those files out.",
+    "Denominator is rows that already had the field in the file. CIRIS / C40: I–VI extract vs import. Not measured (—) for files read from eCRF_3 (no sector tabs): there is no separate extract to compare the import with. The All measured column leaves those files out.",
   );
   lines.push("");
   const completeCols = [
@@ -957,15 +990,12 @@ function writeReport(allScores: FileScore[]): string {
   if (basicMiss.length === 0) {
     lines.push("None.");
   } else {
-    lines.push("| City | Year | Format | Import BASIC | Export BASIC | Refs that explain the gap |");
-    lines.push("| --- | ---: | --- | ---: | ---: | --- |");
-    for (const s of basicMiss.slice(0, 40)) {
+    lines.push("| City | Year | Format | Import BASIC | Export BASIC | Likely reason | Largest gaps (import minus export, t) |");
+    lines.push("| --- | ---: | --- | ---: | ---: | --- | --- |");
+    for (const s of basicMiss) {
       lines.push(
-        `| ${s.city} | ${s.year} | ${s.format} | ${s.basicImport?.toFixed(0) ?? ""} | ${s.basicExport?.toFixed(0) ?? ""} | ${s.basicGapRefs || "—"} |`,
+        `| ${s.city} | ${s.year} | ${s.format} | ${s.basicImport?.toFixed(0) ?? ""} | ${s.basicExport?.toFixed(0) ?? ""} | ${s.basicMissReason ?? "—"} | ${s.basicGapRefs || "—"} |`,
       );
-    }
-    if (basicMiss.length > 40) {
-      lines.push(`| … | | | | | ${basicMiss.length - 40} more in files.csv |`);
     }
   }
   lines.push("");

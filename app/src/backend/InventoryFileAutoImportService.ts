@@ -82,7 +82,10 @@ export function classifyBulkInventoryFile(validation: ValidationResult): {
     return { kind: "c40-reporting-tool", detectedType: "c40-reporting-tool" };
   }
   if (validation.isCIRISLegacy) {
-    return { kind: "ciris-legacy", detectedType: "ciris_without_ecrf" };
+    return {
+      kind: "ciris-legacy",
+      detectedType: validation.isCIRIS ? "ciris" : "ciris_without_ecrf",
+    };
   }
   if (validation.cirisWithoutEcrf) {
     return { kind: "not_ecrf", detectedType: "ciris_without_ecrf" };

@@ -218,7 +218,7 @@
   "niccdies-warning-needs-review": "Some NICCDIES rows need review (unmapped source or Elec-Other).",
   "scope": "Scope",
   "ciris-legacy-mapped-heading": "CIRIS activity tabs mapped",
-  "ciris-legacy-mapped-description": "GPC references, activity data, gases, emission factors and notation keys were read from the I–VI sector sheets. Column mapping is not needed for CIRIS 2.0–2.4.",
+  "ciris-legacy-mapped-description": "GPC references, activity data, gases, emission factors and notation keys were read from the I–VI sector sheets. Column mapping is not needed for CIRIS files.",
   "required-fields-not-mapped": "Required fields could not be mapped",
   "required-fields-not-mapped-description": "Map a GPC Reference Number, or both Sector and Subsector, before you continue.",
   "some-columns-need-mapping": "Some columns still need mapping",

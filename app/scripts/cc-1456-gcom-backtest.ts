@@ -34,6 +34,7 @@ import {
   sheetNameLooksLikeEcrf3,
 } from "@/backend/ciris-workbook";
 import type { ECRFRowData } from "@/backend/ECRFImportService";
+import type { ExtractedRow } from "@/backend/InventoryExtractionService";
 import FileValidatorService, {
   MAX_FILE_SIZE,
 } from "@/backend/FileValidatorService";
@@ -62,7 +63,7 @@ import {
 } from "./cc-1456-c40-library-backtest";
 
 const HOME = process.env.USERPROFILE ?? process.env.HOME ?? "";
-const ROOT = path.join(
+export const ROOT = path.join(
   HOME,
   "Downloads",
   "Classified_by_Format_v2-20261214T113556Z-1-003",
@@ -77,17 +78,27 @@ const CIRIS_TABS = "CIRIS, sector tabs only (before 2.5)";
 const C40_TOOL = "C40 / GPC reporting tool";
 const ECRF_EXPORT = "eCRF export";
 const DANISH_ECRF = "Danish workbook with eCRF_3";
+const SPANISH_TOOL = "GPC reporting tool, Spanish tabs";
 /** Layouts CC-1456 is about. The rest are listed, not counted in the headline. */
 const IN_SCOPE = [CIRIS_ECRF3, CIRIS_TABS, C40_TOOL, ECRF_EXPORT, DANISH_ECRF];
 
-interface RefCell {
+export interface RefCell {
   value: number;
   notation: string | null;
 }
 
 type Completeness = ReturnType<typeof completenessFromExtract>;
 
-interface FileResult {
+/**
+ * Rows that have a field filled in the file (had), how many still have it after
+ * the import (kept), and how many of the filled rows were imported at all.
+ */
+export type FieldCounts = Record<
+  keyof Completeness,
+  { had: number; kept: number; hadImported: number }
+>;
+
+export interface FileResult {
   file: string;
   folder: string;
   ext: string;
@@ -111,6 +122,9 @@ interface FileResult {
   /** eCRF_2 "Total Emissions" row, for eCRF exports without a results table. */
   ownEcrf2Total: number | null;
   completeness: Completeness | null;
+  fieldCounts: FieldCounts | null;
+  /** eCRF_2 cells of an eCRF export, by GPC reference (I.7.1 includes I.8.1). */
+  ecrf2: Record<string, RefCell> | null;
   /** Rows with an activity amount but no emissions or notation key: skipped. */
   activityOnlyRows: number;
   /** eCRF_3 rows holding a total that did not come through the import. */
@@ -122,7 +136,7 @@ interface FileResult {
 
 type Grid = unknown[][];
 
-function gridOf(wb: XLSX.WorkBook, name: string | undefined): Grid {
+export function gridOf(wb: XLSX.WorkBook, name: string | undefined): Grid {
   const sheet = name ? wb.Sheets[name] : undefined;
   if (!sheet) return [];
   return XLSX.utils.sheet_to_json(sheet, {
@@ -156,10 +170,6 @@ const KNOWN_REASONS: Array<[RegExp, string]> = [
     /2018_Rome_1301_CIRIS/i,
     "The file's own table misses a typed number the city marked `T` and ticked ✓. The import has it, and so does the C40 export.",
   ],
-  [
-    /IMEPLAN 2022 CIRIS Light/i,
-    "Broken file: `eCRF_3` points at the wrong rows, so values sit under the wrong GPC reference. Do not load it as it is.",
-  ],
 ];
 
 /** Which known layout a workbook is, from its sheet names. */
@@ -171,7 +181,7 @@ function layoutOf(names: string[]): string {
   }
   if (isC40ReportingToolWorkbook(names)) return C40_TOOL;
   if (has(/^ciris$/i) && cirisHasLegacySectorSheets(names)) return CIRIS_TABS;
-  if (has(/^tablas de referencia$/i)) return "GPC reporting tool, Spanish tabs";
+  if (has(/^tablas de referencia$/i)) return SPANISH_TOOL;
   if (has(/^mastertable$|^intro - cdp report$/i)) return "SCATTER";
   if (has(/^reporte emisiones/i)) return "LatAm planilla";
   if (names.filter((name) => /^2\.[1-5]/.test(name.trim())).length >= 2) {
@@ -192,16 +202,19 @@ function versionOf(fileName: string, wb: XLSX.WorkBook): string {
     wb,
     wb.SheetNames.find((n) => /^ciris$/i.test(n)),
   )) {
-    for (const cell of row) {
-      const stated = /\bv\s?(\d\.\d)/i.exec(text(cell))?.[1];
-      if (stated) return stated;
-    }
+    // The template's own version sits next to "#" ("Version #" before 2.0). The
+    // "Version" on City information is the city's, for its inventory.
+    const cells = row.map(text).filter(Boolean);
+    const at = cells.findIndex((cell) => /^(version\s*)?#$/i.test(cell));
+    const stated =
+      at >= 0 ? /^\d(\.\d)?$/.exec(cells[at + 1] ?? "")?.[0] : undefined;
+    if (stated) return stated.includes(".") ? stated : `${stated}.0`;
   }
   return named ?? "";
 }
 
 /** GPC reference -> total and notation key, from "Report" or "Table A". */
-function ownResultsTable(grid: Grid): Record<string, RefCell> | null {
+export function ownResultsTable(grid: Grid): Record<string, RefCell> | null {
   const header = grid.findIndex((row) =>
     row.some((cell) => /^total\s*t?\s*co2\s*e/i.test(text(cell))),
   );
@@ -227,6 +240,56 @@ function ownResultsTable(grid: Grid): Record<string, RefCell> | null {
     // Heading rows ("I.1 Residential buildings") hold neither.
     if (typeof total !== "number" && !notation) continue;
     out[ref] = { value: typeof total === "number" ? total : 0, notation };
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** eCRF_2 row labels and the GPC sub-sector each one stands for. */
+const ECRF2_SUBSECTORS: Array<[RegExp, string]> = [
+  [/^stationary energy > resid/i, "I.1"],
+  [/^stationary energy > (comm|inst)/i, "I.2"],
+  [/^stationary energy > indus/i, "I.3"],
+  [/^stationary energy > agri/i, "I.5"],
+  [/^stationary energy > fugi/i, "I.7"],
+  [/^transportation > on-?road/i, "II.1"],
+  [/^transportation > rail/i, "II.2"],
+  [/^transportation > water/i, "II.3"],
+  [/^transportation > avia/i, "II.4"],
+  [/^transportation > off-?road/i, "II.5"],
+  [/^waste > solid/i, "III.1"],
+  [/^waste > biolog/i, "III.2"],
+  [/^waste > incin/i, "III.3"],
+  [/^waste > waste ?water/i, "III.4"],
+  [/^ippu > industrial/i, "IV.1"],
+  [/^ippu > prod/i, "IV.2"],
+  [/^afolu > live/i, "V.1"],
+  [/^afolu > land/i, "V.2"],
+  [/^afolu > other/i, "V.3"],
+];
+
+/** eCRF_2 has a value and a notation column for each of the three scopes. */
+function ecrf2Table(grid: Grid): Record<string, RefCell> | null {
+  const out: Record<string, RefCell> = {};
+  for (const row of grid) {
+    const sub = ECRF2_SUBSECTORS.find(([re]) => re.test(text(row[0])))?.[1];
+    if (!sub) continue;
+    for (const [i, scope] of [1, 2, 3].entries()) {
+      // IPPU and AFOLU have one reference each. Waste has no scope 2, and its
+      // emissions outside the city are reference .2 (scope 3).
+      const single = /^(IV|V)\./.test(sub);
+      const waste = /^III\./.test(sub);
+      if ((single && scope > 1) || (waste && scope === 2)) continue;
+      const ref = single ? sub : `${sub}.${waste && scope === 3 ? 2 : scope}`;
+      const value = row[1 + i * 2];
+      const notation = isNotationToken(text(row[2 + i * 2]));
+      if (typeof value !== "number" && !notation) continue;
+      // Commercial and institutional share I.2, so add up.
+      const previous = out[ref];
+      out[ref] = {
+        value: (previous?.value ?? 0) + (typeof value === "number" ? value : 0),
+        notation: previous?.notation ?? notation,
+      };
+    }
   }
   return Object.keys(out).length > 0 ? out : null;
 }
@@ -285,7 +348,11 @@ function ecrf2Total(grid: Grid): number | null {
 function ecrf3Completeness(
   grid: Grid,
   rows: ECRFRowData[],
-): { completeness: Completeness; lostRows: number } | null {
+): {
+  completeness: Completeness;
+  fieldCounts: FieldCounts;
+  lostRows: number;
+} | null {
   const headers = (grid[0] ?? []).map((cell) => text(cell).toLowerCase());
   const cols = (re: RegExp) =>
     headers.flatMap((header, i) => (re.test(header) ? [i] : [])).slice(0, 3);
@@ -329,23 +396,35 @@ function ecrf3Completeness(
     cell != null &&
     cell !== 0 &&
     !/^$|^[-–—]$|^#|^please select$/i.test(text(cell));
+  // Some templates pre-fill units and sources on every line. Those only count
+  // on rows where the city reported something.
+  const amount = fields.activityPct.cols;
+  const reported = [...amount, ...gas, total, ...cols(/^notation key$/)];
+  const holdsData = (cells: Grid[number], key: string) =>
+    (key === "unitPct" ? amount : reported).some((col) => filled(cells[col]));
   const byRow = new Map(
     rows
       .filter((row) => !row.errors?.length)
       .map((row) => [row.sourceRowNumber ?? row.rowIndex + 2, row]),
   );
   const completeness = {} as Completeness;
+  const fieldCounts = {} as FieldCounts;
   for (const [key, field] of Object.entries(fields)) {
-    let had = 0;
-    let kept = 0;
-    for (const [rowNumber, row] of byRow) {
-      const cells = grid[rowNumber - 1] ?? [];
-      if (!field.cols.some((col) => filled(cells[col]))) continue;
-      had++;
-      if (field.kept(row)) kept++;
-    }
+    const count = { had: 0, kept: 0, hadImported: 0 };
+    grid.forEach((cells, i) => {
+      if (i === 0 || !field.cols.some((col) => filled(cells[col]))) return;
+      if (!holdsData(cells, key)) return;
+      count.had++;
+      const row = byRow.get(i + 1);
+      if (!row) return;
+      count.hadImported++;
+      if (field.kept(row)) count.kept++;
+    });
+    fieldCounts[key as keyof Completeness] = count;
     completeness[key as keyof Completeness] =
-      had > 0 ? Math.round((1000 * kept) / had) / 10 : null;
+      count.hadImported > 0
+        ? Math.round((1000 * count.kept) / count.hadImported) / 10
+        : null;
   }
   const lostRows = grid.filter(
     (cells, i) =>
@@ -354,16 +433,60 @@ function ecrf3Completeness(
       cells[total] !== 0 &&
       !byRow.has(i + 1),
   ).length;
-  return { completeness, lostRows };
+  return { completeness, fieldCounts, lostRows };
 }
 
-async function parseFile(file: string): Promise<FileResult> {
+/** Field counts for the sector-tab layouts: what we extracted against the import. */
+function sectorTabFieldCounts(
+  extracted: ExtractedRow[],
+  rows: ECRFRowData[],
+): FieldCounts {
+  const keyOf = (row: {
+    gpcRefNo?: string | null;
+    sourceRowNumber?: number | null;
+  }) => `${row.gpcRefNo}|${row.sourceRowNumber}`;
+  const imported = new Map(
+    rows.filter((r) => !r.errors?.length).map((r) => [keyOf(r), r]),
+  );
+  type Row = Partial<Pick<ExtractedRow, "gpcRefNo">> & Record<string, unknown>;
+  const any = (row: Row, keys: string[]) =>
+    keys.some((key) => hasSignedNumericValue(row[key] as number | null));
+  const filled: Record<keyof Completeness, (row: Row) => boolean> = {
+    activityPct: (r) => any(r, ["activityAmount"]),
+    unitPct: (r) => !!r.activityUnit,
+    gasPct: (r) => any(r, ["co2", "ch4", "n2o"]),
+    factorPct: (r) =>
+      !!r.emissionFactorDescription ||
+      any(r, ["emissionFactorCO2", "emissionFactorCH4", "emissionFactorN2O"]),
+    sourcePct: (r) => !!r.activityDataSource,
+    qualityPct: (r) => !!r.activityDataQuality,
+  };
+  const counts = {} as FieldCounts;
+  for (const [key, has] of Object.entries(filled)) {
+    const count = { had: 0, kept: 0, hadImported: 0 };
+    for (const row of extracted) {
+      if (!has(row as unknown as Row)) continue;
+      count.had++;
+      const match = imported.get(keyOf(row));
+      if (!match) continue;
+      count.hadImported++;
+      if (has(match as unknown as Row)) count.kept++;
+    }
+    counts[key as keyof Completeness] = count;
+  }
+  return counts;
+}
+
+export async function parseFile(
+  file: string,
+  root: string,
+): Promise<FileResult> {
   const started = Date.now();
   const buffer = await readFile(file);
   const name = path.basename(file);
   const out: FileResult = {
-    file: path.relative(ROOT, file),
-    folder: path.relative(ROOT, file).split(path.sep)[0]!,
+    file: path.relative(root, file),
+    folder: path.relative(root, file).split(path.sep)[0]!,
     ext: path.extname(file).toLowerCase(),
     sha: createHash("sha256").update(buffer).digest("hex"),
     overUploadLimit: buffer.length > MAX_FILE_SIZE,
@@ -382,6 +505,8 @@ async function parseFile(file: string): Promise<FileResult> {
     ownBasicPlus: null,
     ownEcrf2Total: null,
     completeness: null,
+    fieldCounts: null,
+    ecrf2: null,
     activityOnlyRows: 0,
     lostEcrf3Rows: null,
     leftOutRows: [],
@@ -402,16 +527,20 @@ async function parseFile(file: string): Promise<FileResult> {
       const names = await listSpreadsheetSheetNames(buffer);
       out.layout = layoutOf(names);
       // The workbook's own answer, read before and apart from the import.
-      if (IN_SCOPE.includes(out.layout)) {
+      if (IN_SCOPE.includes(out.layout) || out.layout === SPANISH_TOOL) {
         const find = (re: RegExp) => names.find((n) => re.test(n.trim()));
-        const report = find(/^report$/i) ?? find(/^table a\./i);
-        const overview = find(/^results_overview$/i) ?? find(/^table b\./i);
+        // The reporting tool swaps what "Table A" and "Table B" hold between
+        // versions, so both are read and the one with the content wins.
+        const tables = names.filter((n) => /^tabl[ae] [abc]\./i.test(n.trim()));
+        const report = find(/^report$/i);
+        const overview = find(/^results_overview$/i);
         const ecrf1 = find(/^ecrf_1$/i);
         const ecrf2 = find(/^ecrf_2$/i);
         const ecrf3Name = names.find(sheetNameLooksLikeEcrf3);
         const wb = XLSX.read(buffer, {
           type: "buffer",
           sheets: [
+            ...tables,
             report,
             overview,
             ecrf1,
@@ -421,12 +550,20 @@ async function parseFile(file: string): Promise<FileResult> {
           ].filter((n): n is string => !!n),
         });
         out.version = versionOf(name, wb);
-        out.own = ownResultsTable(gridOf(wb, report));
-        [out.ownBasic, out.ownBasicPlus] = ownTotals(gridOf(wb, overview));
+        const size = (cells: Record<string, RefCell> | null) =>
+          Object.keys(cells ?? {}).length;
+        out.own = [report, ...tables]
+          .map((name) => ownResultsTable(gridOf(wb, name)))
+          .reduce((best, cells) => (size(cells) > size(best) ? cells : best));
+        [out.ownBasic, out.ownBasicPlus] = [overview, ...tables]
+          .map((name) => ownTotals(gridOf(wb, name)))
+          .find(([basic]) => basic != null) ?? [null, null];
+        out.ecrf2 = ecrf2Table(gridOf(wb, ecrf2));
         out.ownEcrf2Total = ecrf2Total(gridOf(wb, ecrf2));
         out.year = ownInventoryYear([
           gridOf(wb, report),
           gridOf(wb, overview),
+          ...tables.map((name) => gridOf(wb, name)),
           gridOf(wb, ecrf1),
         ]);
         ecrf3 = gridOf(wb, ecrf3Name);
@@ -476,6 +613,7 @@ async function parseFile(file: string): Promise<FileResult> {
       const kept = new Set(
         result.rows.filter((r) => !r.errors?.length).map(keyOf),
       );
+      out.fieldCounts = sectorTabFieldCounts(extracted.rows, result.rows);
       // Skipped rows are counted on their own, not as lost fields.
       out.completeness = completenessFromExtract(
         extracted.rows.filter((row) => kept.has(keyOf(row))),
@@ -487,6 +625,7 @@ async function parseFile(file: string): Promise<FileResult> {
     } else if (ecrf3.length > 0) {
       const measured = ecrf3Completeness(ecrf3, result.rows);
       out.completeness = measured?.completeness ?? null;
+      out.fieldCounts = measured?.fieldCounts ?? null;
       out.lostEcrf3Rows = measured?.lostRows ?? null;
     }
     if (result.validRowCount === 0) {
@@ -516,11 +655,11 @@ async function parseFile(file: string): Promise<FileResult> {
 }
 
 /** Child process: parse the files the parent sends, one at a time. */
-async function runWorker(): Promise<void> {
+export async function runWorker(): Promise<void> {
   env.loadEnvConfig(process.cwd());
   await db.initialize();
-  process.on("message", (file: string) => {
-    void parseFile(file).then((result) => {
+  process.on("message", ({ file, root }: { file: string; root: string }) => {
+    void parseFile(file, root).then((result) => {
       process.send!(result);
       (globalThis as { gc?: () => void }).gc?.();
     });
@@ -528,7 +667,8 @@ async function runWorker(): Promise<void> {
   process.send!("ready");
 }
 
-async function parseAll(
+export async function parseAll(
+  root: string,
   files: string[],
   onResult: (result: FileResult) => Promise<void>,
 ): Promise<void> {
@@ -538,8 +678,8 @@ async function parseAll(
     cause: string,
     ms: number,
   ): FileResult => ({
-    file: path.relative(ROOT, file),
-    folder: path.relative(ROOT, file).split(path.sep)[0]!,
+    file: path.relative(root, file),
+    folder: path.relative(root, file).split(path.sep)[0]!,
     ext: path.extname(file).toLowerCase(),
     sha: "",
     overUploadLimit: false,
@@ -561,6 +701,8 @@ async function parseAll(
     ownBasicPlus: null,
     ownEcrf2Total: null,
     completeness: null,
+    fieldCounts: null,
+    ecrf2: null,
     activityOnlyRows: 0,
     lostEcrf3Rows: null,
     leftOutRows: [],
@@ -596,7 +738,7 @@ async function parseAll(
         const timer = setTimeout(() => fail("timeout"), FILE_TIMEOUT_MS);
         current.once("message", (message) => finish(message as FileResult));
         current.once("exit", () => fail("crashed"));
-        current.send(file!);
+        current.send({ file: file!, root });
       });
       await onResult(result);
     }
@@ -1239,7 +1381,7 @@ async function main(): Promise<void> {
   const todo = files.filter((f) => !finished.has(f));
   console.log(`${todo.length} files to parse, ${results.length} kept`);
   let count = 0;
-  await parseAll(todo, async (r) => {
+  await parseAll(ROOT, todo, async (r) => {
     results.push(r);
     count++;
     console.log(
@@ -1251,7 +1393,10 @@ async function main(): Promise<void> {
   console.log(`Wrote ${OUT_DIR}`);
 }
 
-(hasFlag("--worker") ? runWorker() : main()).catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+// The scorecard script imports the parser above; only run when called directly.
+if (path.basename(process.argv[1] ?? "").startsWith("cc-1456-gcom")) {
+  (hasFlag("--worker") ? runWorker() : main()).catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

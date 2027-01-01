@@ -4,6 +4,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import {
@@ -22,6 +23,7 @@ import type {
   PageTextResult,
   ParsedTable,
 } from "@/backend/pdf-extraction/page-text";
+import { withOcrArtifacts } from "./fixtures/page-text";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 import {
   AFFIRMED_AMOUNT,
@@ -39,11 +41,12 @@ const PAGE =
 const POPULATION_QUOTE = "The city had 125,000 residents in 2024.";
 const HAZARD_QUOTE = "Flooding affects the eastern districts.";
 
-const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult => ({
-  pages: new Map([[1, { page: 1, text, tables }]]),
-  documentPages: 1,
-  producer: "test",
-});
+const onPage = (text: string, tables: ParsedTable[] = []): PageTextResult =>
+  withOcrArtifacts({
+    pages: new Map([[1, { page: 1, text, tables }]]),
+    documentPages: 1,
+    producer: "test",
+  });
 
 function observation(
   fieldId: string,
@@ -101,22 +104,27 @@ function run(candidates: unknown, pageText: PageTextResult = onPage(PAGE)) {
     pageText.pages,
     defaultTextMatch,
     adapter,
+    pageText.sourceArtifacts,
+    pageText.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
-  return buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter,
-    parsed,
-    verification,
-    conversion,
-    pageText,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  return toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter,
+      parsed,
+      verification,
+      conversion,
+      pageText,
+      sourceArtifacts: pageText.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
 }
 
 const population = (printed?: { unit?: string | null; year?: string | null }) =>
@@ -172,8 +180,10 @@ describe("the two-field test adapter", () => {
       "population",
       "hazard",
     ]);
-    expect(pop.verification.fields.value?.status).toBe("verified");
-    expect(pop.verification.fields.year).toEqual({
+    expect(pop.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(pop.verification.fields.year?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -183,18 +193,28 @@ describe("the two-field test adapter", () => {
     });
     expect(pop.normalized).toBeNull();
     expect(hazard.verification.status).toBe("verified");
-    expect(hazard.verification.fields.value).toEqual({
+    expect(hazard.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
     expect(hazard.parsed).toBeNull();
     expect(hazard.normalized).toBeNull();
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", state: "found", pagesSearched: [1] },
-      { fieldId: "hazard", state: "found", pagesSearched: [1] },
+      {
+        fieldId: "population",
+        coverage: "complete",
+        pagesReported: [1],
+        extraction: "found",
+      },
+      {
+        fieldId: "hazard",
+        coverage: "complete",
+        pagesReported: [1],
+        extraction: "found",
+      },
     ]);
     expect(result.issues).toEqual([]);
-    expect(result.qualityStatus).toBe("verified");
+    expect(result.summary).toMatchObject({ observations: 2, verified: 2 });
   });
 
   it("verifies the unit claim residents of the unconverted population (R50)", () => {
@@ -209,8 +229,10 @@ describe("the two-field test adapter", () => {
       onPage(PAGE),
     );
     const pop = result.observations[0];
-    expect(pop.verification.fields.value?.status).toBe("verified");
-    expect(pop.verification.fields.unit).toEqual({
+    expect(pop.verification.fields.value?.sourceArtifact.status).toBe(
+      "verified",
+    );
+    expect(pop.verification.fields.unit?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -230,8 +252,14 @@ describe("the two-field test adapter", () => {
       onPage(quote),
     );
     expect(observations[0].verification.fields).toEqual({
-      value: { status: "verified", method: "exact_text" },
-      unit: { status: "verified", method: "in_quote" },
+      value: {
+        sourceArtifact: { status: "verified", method: "exact_text" },
+        originalDocument: { status: "not_checked" },
+      },
+      unit: {
+        sourceArtifact: { status: "verified", method: "in_quote" },
+        originalDocument: { status: "not_checked" },
+      },
     });
     expect(observations[0].parsed).toEqual({ value: "1200000", unit: "$" });
   });
@@ -258,7 +286,7 @@ describe("the two-field test adapter", () => {
 describe("coverage per field", () => {
   const longDocument: PageTextResult = { ...onPage(PAGE), documentPages: 20 };
 
-  it("separates a field searched without a find from a field never searched", () => {
+  it("separates a field without a report from a field searched in part", () => {
     const result = run(
       {
         observations: [],
@@ -268,13 +296,23 @@ describe("coverage per field", () => {
       longDocument,
     );
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", state: "not_searched", pagesSearched: [] },
-      { fieldId: "hazard", state: "not_found_in_scope", pagesSearched: [17] },
+      {
+        fieldId: "population",
+        coverage: "unknown",
+        pagesReported: [],
+        extraction: "undetermined",
+      },
+      {
+        fieldId: "hazard",
+        coverage: "partial",
+        pagesReported: [17],
+        extraction: "not_found_in_scope",
+      },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(1);
   });
 
-  it("marks a field with a candidate found even when it reports no searched pages", () => {
+  it("keeps the coverage of a field with a candidate unknown when the model reports nothing for it", () => {
     const result = run(
       {
         observations: [population()],
@@ -287,11 +325,17 @@ describe("coverage per field", () => {
       longDocument,
     );
     expect(result.coverage.fields).toEqual([
-      { fieldId: "population", state: "found", pagesSearched: [] },
+      {
+        fieldId: "population",
+        coverage: "unknown",
+        pagesReported: [],
+        extraction: "found",
+      },
       {
         fieldId: "hazard",
-        state: "not_found_in_scope",
-        pagesSearched: [1, 2, 17],
+        coverage: "partial",
+        pagesReported: [1, 2, 17],
+        extraction: "not_found_in_scope",
       },
     ]);
     expect(result.coverage.modelReportedReviewed).toBe(3);
@@ -336,7 +380,9 @@ describe("text values in prose", () => {
     ["Flood", "Flooding is the main hazard."],
     ["Flood", "Flood damage and Flood risk rose."],
   ])("verifies %j because %j contains it", (value, quote) => {
-    expect(hazardIn(value, quote, quote).verification.fields.value).toEqual({
+    expect(
+      hazardIn(value, quote, quote).verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -344,14 +390,18 @@ describe("text values in prose", () => {
 
   it("leaves a value the quote does not contain inconclusive", () => {
     const quote = "Drought is the main hazard.";
-    expect(hazardIn("Flood", quote, quote).verification.fields.value).toEqual({
+    expect(
+      hazardIn("Flood", quote, quote).verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });
   });
 
   it.each([[""], [" "]])("does not verify the empty value %j", (value) => {
-    expect(hazardIn(value, HAZARD_QUOTE).verification.fields.value).toEqual({
+    expect(
+      hazardIn(value, HAZARD_QUOTE).verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "inconclusive",
       issue: "visual_review_required",
     });
@@ -359,12 +409,16 @@ describe("text values in prose", () => {
 
   it("never verifies a hazard the quote does not name", () => {
     const o = hazardIn("Drought", HAZARD_QUOTE);
-    expect(o.verification.fields.value?.status).not.toBe("verified");
+    expect(o.verification.fields.value?.sourceArtifact.status).not.toBe(
+      "verified",
+    );
     expect(o.verification.status).not.toBe("verified");
   });
 
   it("verifies a word the quote cuts out of a longer word", () => {
-    expect(hazardIn("Flood", "Flood").verification.fields.value).toEqual({
+    expect(
+      hazardIn("Flood", "Flood").verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -372,7 +426,10 @@ describe("text values in prose", () => {
 
   it("verifies a value the quote names twice", () => {
     const page = "Flooding in the east, Flooding in the west.";
-    expect(hazardIn("Flooding", page, page).verification.fields.value).toEqual({
+    expect(
+      hazardIn("Flooding", page, page).verification.fields.value
+        ?.sourceArtifact,
+    ).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -381,14 +438,15 @@ describe("text values in prose", () => {
   it("fails a quote that is not on the page", () => {
     expect(
       hazardIn("Flooding", "Flooding affects the north.").verification.fields
-        .value,
+        .value?.sourceArtifact,
     ).toEqual({ status: "failed", issue: "quote_not_on_page" });
   });
 
   it("matches across OCR whitespace and emphasis, as quotes do", () => {
     const page = "**Flooding**  affects\nthe eastern districts.";
     expect(
-      hazardIn("Flooding", HAZARD_QUOTE, page).verification.fields.value,
+      hazardIn("Flooding", HAZARD_QUOTE, page).verification.fields.value
+        ?.sourceArtifact,
     ).toEqual({ status: "verified", method: "in_quote" });
   });
 
@@ -400,7 +458,9 @@ describe("text values in prose", () => {
       ["Flood", "Flood-"],
       ["ing", "Flood-\ning affects"],
     ]) {
-      expect(hazardIn(value, quote, page).verification.fields.value).toEqual({
+      expect(
+        hazardIn(value, quote, page).verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "verified",
         method: "in_quote",
       });
@@ -415,7 +475,9 @@ describe("text values in prose", () => {
   ])(
     "does not verify %s from a quote whose words differ",
     (value, quote, page) => {
-      expect(hazardIn(value, quote, page).verification.fields.value).toEqual({
+      expect(
+        hazardIn(value, quote, page).verification.fields.value?.sourceArtifact,
+      ).toEqual({
         status: "failed",
         issue: "quote_not_on_page",
       });
@@ -424,7 +486,9 @@ describe("text values in prose", () => {
 
   it("verifies Flood in the hyphenated compound Flood-prone", () => {
     const quote = "Flood-prone districts lie to the east.";
-    expect(hazardIn("Flood", quote, quote).verification.fields.value).toEqual({
+    expect(
+      hazardIn("Flood", quote, quote).verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -447,7 +511,7 @@ describe("text values in prose", () => {
         },
       ]),
     ).observations[0];
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "in_quote",
     });
@@ -456,7 +520,8 @@ describe("text values in prose", () => {
   it("ignores other numbers in the quote, which do not change a name", () => {
     const quote = "Flooding affects 3 districts.";
     expect(
-      hazardIn("Flooding", quote, quote).verification.fields.value,
+      hazardIn("Flooding", quote, quote).verification.fields.value
+        ?.sourceArtifact,
     ).toEqual({ status: "verified", method: "in_quote" });
   });
 });
@@ -496,7 +561,7 @@ describe("text values in a table", () => {
         pagesReviewed: [{ fieldId: "hazard", pages: [1] }],
       },
       pageText,
-    ).observations[0].verification.fields.value;
+    ).observations[0].verification.fields.value?.sourceArtifact;
 
   it("verifies the one cell a full locator points to", () => {
     expect(
@@ -612,7 +677,7 @@ describe("an unconverted population amount", () => {
     "verifies %s in %j read as an absolute amount without a scale",
     (value, quote, page) => {
       const o = populationIn(value, textEvidence("ev_1", quote), page);
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_text",
       });
@@ -649,7 +714,7 @@ describe("an unconverted population amount", () => {
     "Use was 100 MWh – 200 MWh.",
   ])("leaves the range the model reads in %j inconclusive", (quote) => {
     const o = populationRead(quote, ["range"]);
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -670,7 +735,7 @@ describe("an unconverted population amount", () => {
         },
         onPage(quote),
       ).observations[0];
-      expect(o.verification.fields.unit).toEqual({
+      expect(o.verification.fields.unit?.sourceArtifact).toEqual({
         status: "verified",
         method: "in_quote",
       });
@@ -684,7 +749,7 @@ describe("an unconverted population amount", () => {
     "Share (%): 100",
   ])("leaves the share the model reads in %j inconclusive", (quote) => {
     const o = populationRead(quote, ["share"]);
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_flagged",
     });
@@ -694,7 +759,7 @@ describe("an unconverted population amount", () => {
     const o = populationRead("The city had 100 million residents.", [
       "absolute",
     ]);
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_text",
     });
@@ -704,7 +769,7 @@ describe("an unconverted population amount", () => {
     const o = populationRead("From 100 residents to 200 residents.", [
       "absolute",
     ]);
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_text",
     });
@@ -725,7 +790,7 @@ describe("an unconverted population amount", () => {
       `| City | ${header} |\n| --- | --- |\n| Springfield | 125 |`,
       [{ id: "t1", headers: ["City", header], rows: [["Springfield", "125"]] }],
     );
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_cell",
     });
@@ -738,7 +803,7 @@ describe("an unconverted population amount", () => {
     ["12.5", "Share of residents: 12.5%"],
   ])("verifies %s in %j", (value, quote) => {
     const o = populationIn(value, textEvidence("ev_1", quote), quote);
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_text",
     });
@@ -750,7 +815,7 @@ describe("an unconverted population amount", () => {
       textEvidence("ev_1", POPULATION_QUOTE),
       PAGE,
     );
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_text",
     });
@@ -800,7 +865,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
       const result = scaled(quote, scale, 1_000_000);
       const [o] = result.observations;
       expect(o.verification.status).toBe("verified");
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_text",
       });
@@ -820,7 +885,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
       const quote = page.slice(0, page.indexOf("5") + 1);
       const result = scaled(quote, scale, 1_000_000, page);
       const [o] = result.observations;
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_unsupported",
       });
@@ -907,7 +972,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
       ]),
     );
     const [o] = result.observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "verified",
       method: "exact_cell",
     });
@@ -954,7 +1019,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
 
   it("does not take a scale cut out of a longer word: mil in milhões", () => {
     const [o] = scaled("População: 5 milhões.", "mil", 1000).observations;
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "inconclusive",
       issue: "interpretation_unsupported",
     });
@@ -979,7 +1044,7 @@ describe("a scale printed in words (read by the model, multiplied by code)", () 
     (_, scale, multiplier, check) => {
       const result = scaled("Población: 5 millones.", scale, multiplier);
       const [o] = result.observations;
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "inconclusive",
         issue: "interpretation_flagged",
       });

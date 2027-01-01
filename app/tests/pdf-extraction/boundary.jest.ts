@@ -144,10 +144,10 @@ describe("the core knows no domain", () => {
 
   it("has no GHGI name in its code", () => {
     expect(domainNames(nodes)).toEqual([
-      "contracts.ts not_found_in_scope", // coverage: the pages a run searches
+      "contracts.ts not_found_in_scope", // extraction: nothing in the pages searched
       "contracts.ts requestedScope",
       "contracts.ts scope",
-      "pipeline.ts not_found_in_scope",
+      "coverage.ts not_found_in_scope",
       "pipeline.ts requestedScope",
     ]);
   });

@@ -35,6 +35,15 @@ const input: ExtractionMethodInput = {
   adapter: { id: "ghgi.report_rows", version: "1.0.0" },
   scope: { mode: "full_document" },
   context: {},
+  sourceArtifacts: [
+    {
+      id: "p1-ocr",
+      type: "ocr",
+      page: 1,
+      producer: "mistral_ocr@test",
+      contentHash: "0".repeat(64),
+    },
+  ],
 };
 
 const saved: SavedResponse = {
@@ -57,13 +66,15 @@ describe("replay method", () => {
     expect([method.id, method.version]).toEqual(["replay", "1"]);
   });
 
-  it("returns the saved envelope data as candidates", async () => {
+  it("returns the saved envelope data as candidates, and every source artifact of the run", async () => {
     const method = createReplayMethod(async () => JSON.stringify(saved));
     const step = await method.start(input, "key-1");
     expect(step).toEqual({
       state: "complete",
       rawOutput: saved.envelope,
       candidates: saved.envelope.data,
+      // The saved response does not say what the model read.
+      sourceArtifacts: input.sourceArtifacts,
       usage: { model: saved.model, promptTokens: 1200, completionTokens: 300 },
     });
   });
@@ -203,7 +214,8 @@ describe("saved fixtures", () => {
   const ocr = readJson(
     path.join(FIXTURES, "sample-ocr.json"),
   ) as MistralOcrResult;
-  const pages = pageTextFromOcrResult(ocr).pages;
+  const pageText = pageTextFromOcrResult(ocr);
+  const pages = pageText.pages;
   const variants = {
     base: readJson(RESPONSE_FILE) as SavedResponse,
     unresolved: readJson(
@@ -228,6 +240,8 @@ describe("saved fixtures", () => {
         pages,
         defaultTextMatch,
         ghgiAdapter,
+        pageText.sourceArtifacts,
+        pageText.documentPages,
       );
       expect(results.map((r) => r.fields.value?.status)).toEqual(
         results.map(() => "verified"),

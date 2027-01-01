@@ -8,6 +8,9 @@ import { IngestJob as _IngestJob } from "@/models/IngestJob";
 import { IngestItem as _IngestItem } from "@/models/IngestItem";
 import { IngestDocument as _IngestDocument } from "@/models/IngestDocument";
 import { PdfOcrJob as _PdfOcrJob } from "@/models/PdfOcrJob";
+import { PdfExtractionSubmission as _PdfExtractionSubmission } from "@/models/PdfExtractionSubmission";
+import { PdfExtractionJob as _PdfExtractionJob } from "@/models/PdfExtractionJob";
+import { PdfExtractionArtifact as _PdfExtractionArtifact } from "@/models/PdfExtractionArtifact";
 import { ImportMappingFeedback as _ImportMappingFeedback } from "@/models/ImportMappingFeedback";
 import { UserFile as _UserFile } from "@/models/UserFile";
 import type { TenancyModels } from "@/modules/tenancy/server";
@@ -22,6 +25,9 @@ export function initIngestionModels(sequelize: Sequelize) {
   const IngestItem = _IngestItem.initModel(sequelize);
   const IngestDocument = _IngestDocument.initModel(sequelize);
   const PdfOcrJob = _PdfOcrJob.initModel(sequelize);
+  const PdfExtractionSubmission = _PdfExtractionSubmission.initModel(sequelize);
+  const PdfExtractionJob = _PdfExtractionJob.initModel(sequelize);
+  const PdfExtractionArtifact = _PdfExtractionArtifact.initModel(sequelize);
   const ImportMappingFeedback = _ImportMappingFeedback.initModel(sequelize);
   const UserFile = _UserFile.initModel(sequelize);
   return {
@@ -32,6 +38,9 @@ export function initIngestionModels(sequelize: Sequelize) {
     IngestItem,
     IngestDocument,
     PdfOcrJob,
+    PdfExtractionSubmission,
+    PdfExtractionJob,
+    PdfExtractionArtifact,
     ImportMappingFeedback,
     UserFile,
   };

@@ -4,6 +4,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import {
@@ -19,6 +20,7 @@ import {
   displayKey,
 } from "./fixtures/crva-like-adapter";
 import { TEXT_ONLY } from "./fixtures/interpretations";
+import { withOcrArtifacts } from "./fixtures/page-text";
 
 type Observation = CandidateOutput["observations"][number];
 type Evidence = CandidateOutput["evidence"][number];
@@ -31,7 +33,7 @@ const MERI =
 const LOWMOOR =
   "Many informal settlements sit on the banks of the Lowmoor channel, which floods often.";
 
-const PAGE_TEXT: PageTextResult = {
+const PAGE_TEXT: PageTextResult = withOcrArtifacts({
   pages: new Map([
     [8, { page: 8, text: BOUNDARY, tables: [] }],
     [14, { page: 14, text: MERI, tables: [] }],
@@ -39,7 +41,7 @@ const PAGE_TEXT: PageTextResult = {
   ]),
   documentPages: 15,
   producer: "test",
-};
+});
 
 const evidence = (id: string, page: number, quote: string): Evidence => ({
   id,
@@ -131,28 +133,35 @@ function run(candidates: unknown, pageText: PageTextResult = PAGE_TEXT) {
     pageText.pages,
     defaultTextMatch,
     adapter,
+    pageText.sourceArtifacts,
+    pageText.documentPages,
   );
   const conversion = convertObservations(parsed, verification, adapter);
-  return buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter,
-    parsed,
-    verification,
-    conversion,
-    pageText,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  return toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter,
+      parsed,
+      verification,
+      conversion,
+      pageText,
+      sourceArtifacts: pageText.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
 }
 
 const INCONCLUSIVE = {
   status: "inconclusive",
   issue: "visual_review_required",
 };
+/** What the document check is when the model read OCR text. */
+const NOT_CHECKED = { status: "not_checked" };
 const statuses = (result: ReturnType<typeof run>) =>
   result.observations.map((o) => [
     displayKey(o.fieldId, o.group),
@@ -187,7 +196,7 @@ describe("the CRVA-like test adapter", () => {
       ["A2.1b[0].description", "verified"],
     ]);
     expect(result.issues).toEqual([]);
-    expect(result.qualityStatus).toBe("verified");
+    expect(result.summary).toMatchObject({ observations: 5, verified: 5 });
   });
 
   it("rebuilds each water body with its own name and description", () => {
@@ -222,7 +231,9 @@ describe("the CRVA-like test adapter", () => {
         [evidence("ev_wrong", 15, MERI)],
       ),
     );
-    expect(result.observations[0].verification.fields.value).toEqual({
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact,
+    ).toEqual({
       status: "failed",
       issue: "quote_not_on_page",
     });
@@ -246,7 +257,7 @@ describe("the CRVA-like test adapter", () => {
         statuses: { name: "verified", description: "failed" },
       }),
     ]);
-    expect(result.qualityStatus).toBe("failed");
+    expect(result.summary).toMatchObject({ observations: 5, failed: 1 });
   });
 
   it("leaves only the description that cites the other body's sentence inconclusive", () => {
@@ -261,9 +272,9 @@ describe("the CRVA-like test adapter", () => {
         meriDescription(),
       ]),
     );
-    expect(result.observations[0].verification.fields.value).toEqual(
-      INCONCLUSIVE,
-    );
+    expect(
+      result.observations[0].verification.fields.value?.sourceArtifact,
+    ).toEqual(INCONCLUSIVE);
     expect(assembleGroups(result).map((item) => item.statuses)).toEqual([
       { name: "verified", description: "verified" },
       { name: "verified", description: "inconclusive" },
@@ -372,7 +383,9 @@ describe("the CRVA-like test adapter", () => {
     );
     const lowmoorNameResult = result.observations[3];
     expect(lowmoorNameResult.group).toBeNull();
-    expect(lowmoorNameResult.verification.fields.value).toEqual(INCONCLUSIVE);
+    expect(lowmoorNameResult.verification.fields.value?.sourceArtifact).toEqual(
+      INCONCLUSIVE,
+    );
     expect(lowmoorNameResult.verification.status).toBe("inconclusive");
     expect(result.issues).toEqual([
       {
@@ -400,7 +413,7 @@ describe("the CRVA-like test adapter", () => {
     input.observations[index] = { ...input.observations[index], group };
     const result = run(input);
     const o = result.observations[index];
-    expect(o.verification.fields.value).toEqual(INCONCLUSIVE);
+    expect(o.verification.fields.value?.sourceArtifact).toEqual(INCONCLUSIVE);
     expect(o.verification.status).toBe("inconclusive");
     expect(result.issues.map((i) => [i.code, i.observationId])).toEqual([
       ["visual_review_required", `obs_${index + 1}`],
@@ -414,7 +427,7 @@ describe("the CRVA-like test adapter", () => {
         [evidence("ev_wrong", 15, MERI)],
       ),
     ).observations[0];
-    expect(o.verification.fields.value).toEqual({
+    expect(o.verification.fields.value?.sourceArtifact).toEqual({
       status: "failed",
       issue: "quote_not_on_page",
     });
@@ -443,14 +456,14 @@ describe("the CRVA-like test adapter", () => {
           cell("ev_role", "Floods often in autumn", "Role"),
         ],
       ),
-      {
+      withOcrArtifacts({
         pages: new Map([[21, { page: 21, text: "...", tables: [table] }]]),
         documentPages: 21,
         producer: "test",
-      },
+      }),
     );
     for (const o of result.observations)
-      expect(o.verification.fields.value).toEqual({
+      expect(o.verification.fields.value?.sourceArtifact).toEqual({
         status: "verified",
         method: "exact_cell",
       });
@@ -504,16 +517,22 @@ describe("the CRVA-like test adapter", () => {
         ],
         pagesReviewed: [{ fieldId: "D1.1a.factor", pages: [20] }],
       },
-      {
+      withOcrArtifacts({
         pages: new Map([[20, { page: 20, text: "...", tables: [table] }]]),
         documentPages: 20,
         producer: "test",
-      },
+      }),
     );
     const [o] = result.observations;
     expect(o.verification.fields).toEqual({
-      value: { status: "verified", method: "exact_cell" },
-      category: { status: "verified", method: "row_label" },
+      value: {
+        sourceArtifact: { status: "verified", method: "exact_cell" },
+        originalDocument: NOT_CHECKED,
+      },
+      category: {
+        sourceArtifact: { status: "verified", method: "row_label" },
+        originalDocument: NOT_CHECKED,
+      },
     });
     expect(o.parsed).toBeNull();
     expect(result.issues).toEqual([]);
@@ -529,15 +548,21 @@ describe("the CRVA-like test adapter", () => {
         ],
         [evidence("ev_source", 9, source)],
       ),
-      {
+      withOcrArtifacts({
         pages: new Map([[9, { page: 9, text: source, tables: [] }]]),
         documentPages: 9,
         producer: "test",
-      },
+      }),
     );
+    const inQuote = {
+      value: {
+        sourceArtifact: { status: "verified", method: "in_quote" },
+        originalDocument: NOT_CHECKED,
+      },
+    };
     expect(result.observations.map((o) => o.verification.fields)).toEqual([
-      { value: { status: "verified", method: "in_quote" } },
-      { value: { status: "verified", method: "in_quote" } },
+      inQuote,
+      inQuote,
     ]);
     expect(result.issues).toEqual([]);
   });

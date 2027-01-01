@@ -16,7 +16,11 @@ const ATTRIBUTES: readonly AdapterAttribute[] = [
   { id: "year", options: ["reporting", "other"], accepted: ["reporting"] },
 ];
 const FIELDS: readonly AdapterField[] = [
-  { id: "population", valueKind: "number", acceptedQuantities: ["absolute"] },
+  {
+    id: "population",
+    valueKind: "number",
+    accepts: { quantities: ["absolute"] },
+  },
   { id: "hazard", valueKind: "text" },
 ];
 

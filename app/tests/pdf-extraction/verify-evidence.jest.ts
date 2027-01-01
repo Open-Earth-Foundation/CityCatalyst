@@ -8,14 +8,15 @@ import {
 } from "@/backend/pdf-extraction/contracts";
 import {
   buildPageText,
+  ocrArtifacts,
   type PageText,
 } from "@/backend/pdf-extraction/page-text";
 import {
   buildCheckedResult,
   convertObservations,
   parseCandidates,
-  summarize,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -59,11 +60,23 @@ interface ObsInput {
   unitReading?: Interpretation["unit"];
 }
 
+/**
+ * Verifies against the pages as replay does: the model got every page's OCR
+ * text, and the document ends at the last page given.
+ */
 const verify = (
   output: CandidateOutput,
   pages: Map<number, PageText>,
   adapter: ExtractionAdapter = ghgiAdapter,
-) => verifyObservations(output, pages, defaultTextMatch, adapter);
+) =>
+  verifyObservations(
+    output,
+    pages,
+    defaultTextMatch,
+    adapter,
+    ocrArtifacts(pages.values(), "test"),
+    Math.max(0, ...pages.keys()),
+  );
 
 const PROSE_QUOTE = "Residential buildings: 1,200 tCO2e in Scope 1";
 
@@ -2340,15 +2353,14 @@ describe("a reported notation instead of a number", () => {
     });
   });
 
-  it("leaves a unit claimed with a notation inconclusive", () => {
+  // A notation replaces an amount, so a unit printed with it describes none.
+  it("gives a unit claimed with a notation not_applicable, with no issue", () => {
     const quote = "Residential buildings: NE tCO2e";
     const [v] = verify(notation("NE", quote, { unit: "tCO2e" }), onPage(quote));
     expect(v.fields.value?.status).toBe("verified");
-    expect(v.fields.unit).toEqual({
-      status: "inconclusive",
-      issue: "visual_review_required",
-    });
-    expect(v.status).toBe("inconclusive");
+    expect(v.fields.unit).toEqual({ status: "not_applicable" });
+    expect(v.status).toBe("verified");
+    expect(v.issues).toEqual([]);
   });
 
   describe("in a table", () => {
@@ -3289,22 +3301,33 @@ const checked = (output: CandidateOutput, markdown: string[]) => {
   );
   const parsed = parseCandidates(ghgiAdapter, output);
   const verification = verify(parsed.output, pageText.pages);
-  const result = buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter: ghgiAdapter,
-    parsed,
-    verification,
-    conversion: convertObservations(parsed, verification, ghgiAdapter),
-    pageText,
-    lineage: { rawOutputRef: "", verificationRef: "", conversionRef: "" },
-  });
+  const result = toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter: ghgiAdapter,
+      parsed,
+      verification,
+      conversion: convertObservations(parsed, verification, ghgiAdapter),
+      pageText,
+      sourceArtifacts: pageText.sourceArtifacts,
+      lineage: { rawOutputRef: "", verificationRef: "", conversionRef: "" },
+    }),
+  );
   return {
-    fields: result.observations.map((o) => o.verification.fields),
+    // The check against the OCR text each claim was read from.
+    fields: result.observations.map((o) =>
+      Object.fromEntries(
+        Object.entries(o.verification.fields).map(([claim, outcome]) => [
+          claim,
+          outcome?.sourceArtifact,
+        ]),
+      ),
+    ),
     status: result.observations.map((o) => o.verification.status),
     stored: result.observations.map((o) => o.normalized?.value ?? null),
     issues: result.issues,
-    processingRequired: summarize(result).processingRequired,
+    processingRequired: result.processingRequired,
   };
 };
 

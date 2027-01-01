@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { CheckedObservation } from "@/backend/pdf-extraction/contracts";
+import type { StoredObservation } from "@/backend/pdf-extraction/contracts";
 import { convert } from "@/backend/pdf-extraction/normalize";
 import {
   checkComparableTotals,
@@ -38,7 +38,7 @@ function obs(
     /** The model's unit reading; defaults to tonnes. */
     unit?: string;
   } = {},
-): CheckedObservation {
+): StoredObservation {
   const scope = opts.scope === undefined ? "Scope 1" : opts.scope;
   return {
     observationId: `obs_${n}`,
@@ -74,7 +74,8 @@ function obs(
         year: null,
       },
     },
-    verification: { status: "verified", fields: {}, ruleVersion: "6+3" },
+    acceptance: "accepted",
+    verification: { fields: {}, ruleVersion: "6+3" },
   };
 }
 

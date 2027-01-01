@@ -117,6 +117,35 @@ describe("buildPageText", () => {
     expect(result.pages.get(2)?.tables).toHaveLength(1);
     expect(result.pages.get(2)?.text).toBe(TABLE_MD);
   });
+
+  it("declares the OCR text of each page as one source artifact", () => {
+    const result = buildPageText(
+      [
+        { page: 2, markdown: "abc" },
+        { page: 3, markdown: "" },
+      ],
+      { documentPages: 5, producer: "p" },
+    );
+    // The SHA-256 of the page markdown, in hex.
+    expect(result.sourceArtifacts).toEqual([
+      {
+        id: "p2-ocr",
+        type: "ocr",
+        page: 2,
+        producer: "p",
+        contentHash:
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      },
+      {
+        id: "p3-ocr",
+        type: "ocr",
+        page: 3,
+        producer: "p",
+        contentHash:
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      },
+    ]);
+  });
 });
 
 describe("pageTextFromOcrResult", () => {

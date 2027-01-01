@@ -115,6 +115,10 @@ export function createReplayMethod(
       state: "complete",
       rawOutput: parsed.envelope,
       candidates: parsed.envelope.data,
+      // A saved response does not say what the model read: replay declares
+      // every artifact of the run, the page text that code checks quotes
+      // against.
+      sourceArtifacts: [...input.sourceArtifacts],
       usage: {
         model: parsed.model,
         promptTokens: parsed.usage.promptTokens,

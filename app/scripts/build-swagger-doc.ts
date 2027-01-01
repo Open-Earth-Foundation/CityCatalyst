@@ -191,6 +191,10 @@ function generateOpenAPISpec() {
             description: "Organization management operations",
           },
           {
+            name: "pdf-extraction",
+            description: "Extraction of checked values from stored PDFs",
+          },
+          {
             name: "population",
             description: "City population operations",
           },

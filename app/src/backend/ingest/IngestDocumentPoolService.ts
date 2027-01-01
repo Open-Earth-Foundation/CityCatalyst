@@ -157,6 +157,20 @@ export class SequelizeIngestDocumentPool implements IngestDocumentPool {
     return toRecord(row, state.availability, state.supersededByDocumentId);
   }
 
+  /**
+   * What `get` reads except the bytes: `data` is not selected, so `buffer`
+   * is null. For reads that check only scope or availability, such as a
+   * status poll, which should not pull a whole PDF from Postgres.
+   */
+  async getMetadata(documentId: string): Promise<IngestDocumentRecord | null> {
+    const row = await db.models.IngestDocument.findByPk(documentId, {
+      attributes: { exclude: ["data"] },
+    });
+    if (!row) return null;
+    const state = await catalogState(row.catalogId);
+    return toRecord(row, state.availability, state.supersededByDocumentId);
+  }
+
   async publishPathB(document: IngestDocumentRecord): Promise<{
     catalogId: string;
     created: boolean;

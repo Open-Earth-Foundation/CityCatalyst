@@ -158,6 +158,21 @@ import type {
 } from "./PdfOcrJob";
 import { PdfOcrJob as _PdfOcrJob } from "./PdfOcrJob";
 import type {
+  PdfExtractionSubmissionAttributes,
+  PdfExtractionSubmissionCreationAttributes,
+} from "./PdfExtractionSubmission";
+import { PdfExtractionSubmission as _PdfExtractionSubmission } from "./PdfExtractionSubmission";
+import type {
+  PdfExtractionJobAttributes,
+  PdfExtractionJobCreationAttributes,
+} from "./PdfExtractionJob";
+import { PdfExtractionJob as _PdfExtractionJob } from "./PdfExtractionJob";
+import type {
+  PdfExtractionArtifactAttributes,
+  PdfExtractionArtifactCreationAttributes,
+} from "./PdfExtractionArtifact";
+import { PdfExtractionArtifact as _PdfExtractionArtifact } from "./PdfExtractionArtifact";
+import type {
   WebhookSubscriptionAttributes,
   WebhookSubscriptionCreationAttributes,
 } from "./WebhookSubscription";
@@ -358,6 +373,9 @@ export {
   _IngestItem as IngestItem,
   _IngestDocument as IngestDocument,
   _PdfOcrJob as PdfOcrJob,
+  _PdfExtractionSubmission as PdfExtractionSubmission,
+  _PdfExtractionJob as PdfExtractionJob,
+  _PdfExtractionArtifact as PdfExtractionArtifact,
   _WebhookSubscription as WebhookSubscription,
   _WebhookDelivery as WebhookDelivery,
   _NativeInputCatalog as NativeInputCatalog,
@@ -454,6 +472,12 @@ export type {
   IngestDocumentCreationAttributes,
   PdfOcrJobAttributes,
   PdfOcrJobCreationAttributes,
+  PdfExtractionSubmissionAttributes,
+  PdfExtractionSubmissionCreationAttributes,
+  PdfExtractionJobAttributes,
+  PdfExtractionJobCreationAttributes,
+  PdfExtractionArtifactAttributes,
+  PdfExtractionArtifactCreationAttributes,
   WebhookSubscriptionAttributes,
   WebhookSubscriptionCreationAttributes,
   WebhookDeliveryAttributes,
@@ -582,6 +606,9 @@ export function initModels(sequelize: Sequelize) {
     IngestItem: models.IngestItem,
     IngestDocument: models.IngestDocument,
     PdfOcrJob: models.PdfOcrJob,
+    PdfExtractionSubmission: models.PdfExtractionSubmission,
+    PdfExtractionJob: models.PdfExtractionJob,
+    PdfExtractionArtifact: models.PdfExtractionArtifact,
     WebhookSubscription: models.WebhookSubscription,
     WebhookDelivery: models.WebhookDelivery,
     NativeInputCatalog: models.NativeInputCatalog,

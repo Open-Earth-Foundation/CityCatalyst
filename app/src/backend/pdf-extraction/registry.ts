@@ -112,16 +112,25 @@ export function checkAdapterRegistration(adapter: ExtractionAdapter): string[] {
       );
     }
   }
-  // Only amounts have a quantity, and an empty list would accept none.
+  // Only amounts have a quantity, an empty list would accept nothing, and an
+  // unclear statement is never accepted: the model says it cannot tell.
   for (const field of adapter.fields) {
-    if (field.acceptedQuantities === undefined) continue;
-    if (field.valueKind !== "number") {
+    const { statements, quantities } = field.accepts ?? {};
+    if (quantities !== undefined && field.valueKind !== "number") {
       problems.push(
-        `${adapter.id}: ${field.id}: acceptedQuantities applies only to a number field`,
+        `${adapter.id}: ${field.id}: accepts.quantities applies only to a number field`,
       );
     }
-    if (field.acceptedQuantities.length === 0) {
-      problems.push(`${adapter.id}: ${field.id}: acceptedQuantities is empty`);
+    if (quantities?.length === 0) {
+      problems.push(`${adapter.id}: ${field.id}: accepts.quantities is empty`);
+    }
+    if (statements?.length === 0) {
+      problems.push(`${adapter.id}: ${field.id}: accepts.statements is empty`);
+    }
+    if (statements?.includes("unclear")) {
+      problems.push(
+        `${adapter.id}: ${field.id}: accepts.statements may not list "unclear"`,
+      );
     }
   }
   const attributeIds = adapter.attributes.map((a) => a.id);

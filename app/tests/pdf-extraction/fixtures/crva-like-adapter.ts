@@ -4,9 +4,9 @@ import {
   type AdapterAttribute,
   type AdapterField,
   buildCandidateSchema,
-  type CheckedResult,
   type ExtractionAdapter,
   type FieldStatus,
+  type ResultView,
 } from "@/backend/pdf-extraction/contracts";
 
 /**
@@ -88,7 +88,7 @@ const PART_OF_FIELD: Record<string, WaterBodyPart> = {
  * inconclusive. A part given twice for one item keeps its first value and is
  * never left verified.
  */
-export function assembleGroups(result: CheckedResult): WaterBody[] {
+export function assembleGroups(result: ResultView): WaterBody[] {
   const items = new Map<number, WaterBody>();
   for (const o of result.observations) {
     const part = PART_OF_FIELD[o.fieldId];

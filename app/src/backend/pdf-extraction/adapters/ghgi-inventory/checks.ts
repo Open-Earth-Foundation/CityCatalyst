@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { CheckedObservation, IssueDraft } from "../../contracts";
+import type { IssueDraft, StoredObservation } from "../../contracts";
 import { applyMultiplier, convert } from "../../normalize";
 import { SINGLE_SCOPES } from "./notation";
 import { co2eConversion } from "./units";
@@ -11,7 +11,7 @@ import { co2eConversion } from "./units";
  * "13,840,000" is rounded to thousands. Zero when the observation has no reading
  * of its number or of its unit: such a figure gets no rounding allowance.
  */
-function stepOf(o: CheckedObservation): Decimal {
+function stepOf(o: StoredObservation): Decimal {
   const { number, multiplier } = o.interpretation;
   const unit = o.parsed?.unit;
   if (number == null || unit == null || !co2eConversion.rules.has(unit))
@@ -43,11 +43,11 @@ function stepOf(o: CheckedObservation): Decimal {
  * Issue ids are `i<n>` in output order; the caller assigns final ids.
  */
 export function checkComparableTotals(
-  observations: CheckedObservation[],
+  observations: StoredObservation[],
 ): IssueDraft[] {
   const componentsByTotal = new Map<
     number,
-    Array<{ index: number; observation: CheckedObservation }>
+    Array<{ index: number; observation: StoredObservation }>
   >();
   observations.forEach((observation, index) => {
     if (observation.componentOf == null) return;
@@ -100,7 +100,7 @@ export function checkComparableTotals(
 
 export function createGpcReferenceCheck(
   isKnownReference: (reference: string) => boolean,
-): (observations: CheckedObservation[]) => IssueDraft[] {
+): (observations: StoredObservation[]) => IssueDraft[] {
   return (observations) => {
     const issues: IssueDraft[] = [];
     for (const o of observations) {
@@ -126,7 +126,7 @@ export function createGpcReferenceCheck(
  * (`interpretation.readings.scope`).
  */
 export function checkScopeResolved(
-  observations: CheckedObservation[],
+  observations: StoredObservation[],
 ): IssueDraft[] {
   const issues: IssueDraft[] = [];
   for (const o of observations) {

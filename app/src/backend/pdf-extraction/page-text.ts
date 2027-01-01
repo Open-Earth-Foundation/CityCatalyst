@@ -1,4 +1,6 @@
 /** Per-page text and parsed Markdown tables, the material quotes are checked against. */
+import { createHash } from "node:crypto";
+import type { SourceArtifact } from "./contracts";
 
 export interface ParsedTable {
   id: string;
@@ -18,6 +20,8 @@ export interface PageTextResult {
   pages: Map<number, PageText>;
   documentPages: number;
   producer: string;
+  /** One source artifact per page of `pages`: its OCR text (`ocrArtifacts`). */
+  sourceArtifacts: SourceArtifact[];
 }
 
 export interface PageTextSource {
@@ -106,6 +110,23 @@ export function parseMarkdownTables(
     }));
 }
 
+/**
+ * One `ocr` artifact per page, "p<page>-ocr", with the SHA-256 of the page's
+ * Markdown. It has no `storageRef` until the text is stored.
+ */
+export function ocrArtifacts(
+  pages: Iterable<PageText>,
+  producer: string,
+): SourceArtifact[] {
+  return [...pages].map(({ page, text }) => ({
+    id: `p${page}-ocr`,
+    type: "ocr",
+    page,
+    producer,
+    contentHash: createHash("sha256").update(text).digest("hex"),
+  }));
+}
+
 export function buildPageText(
   pages: Array<{ page: number; markdown: string }>,
   meta: { documentPages: number; producer: string },
@@ -118,5 +139,9 @@ export function buildPageText(
       tables: parseMarkdownTables(markdown, page),
     });
   }
-  return { pages: map, ...meta };
+  return {
+    pages: map,
+    ...meta,
+    sourceArtifacts: ocrArtifacts(map.values(), meta.producer),
+  };
 }

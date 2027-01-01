@@ -12,6 +12,7 @@ import {
   convertObservations,
   parseCandidates,
 } from "@/backend/pdf-extraction/pipeline";
+import { toResultView } from "@/backend/pdf-extraction/result-view";
 import { verifyObservations } from "@/backend/pdf-extraction/verify-evidence";
 import { defaultTextMatch } from "@/backend/pdf-extraction/text-match";
 import { ghgiAdapter } from "@/backend/pdf-extraction/host/citycatalyst";
@@ -21,6 +22,7 @@ import type {
   Interpretation,
 } from "@/backend/pdf-extraction/contracts";
 import type { PageTextResult } from "@/backend/pdf-extraction/page-text";
+import { withOcrArtifacts } from "./fixtures/page-text";
 import { twoFieldAdapter } from "./fixtures/two-field-adapter";
 
 export const LANGS = ["en", "pt", "es"] as const;
@@ -103,11 +105,11 @@ export function observationVerdict(
         },
       ]
     : [];
-  const page: PageTextResult = {
+  const page: PageTextResult = withOcrArtifacts({
     pages: new Map([[1, { page: 1, text: c.pageText, tables }]]),
     documentPages: 1,
     producer: "test",
-  };
+  });
   const candidates: CandidateOutput = {
     observations: [{ ...c.candidate, interpretation }],
     evidence: [
@@ -130,21 +132,26 @@ export function observationVerdict(
     page.pages,
     defaultTextMatch,
     evalAdapter,
+    page.sourceArtifacts,
+    page.documentPages,
   );
-  const result = buildCheckedResult({
-    runId: "run-1",
-    source: { documentId: "doc-1", version: 1 },
-    adapter: evalAdapter,
-    parsed,
-    verification,
-    conversion: convertObservations(parsed, verification, evalAdapter),
-    pageText: page,
-    lineage: {
-      rawOutputRef: "extraction:run-1:1",
-      verificationRef: "verification:run-1:1",
-      conversionRef: "conversion:run-1:1",
-    },
-  });
+  const result = toResultView(
+    buildCheckedResult({
+      runId: "run-1",
+      source: { documentId: "doc-1", version: 1 },
+      adapter: evalAdapter,
+      parsed,
+      verification,
+      conversion: convertObservations(parsed, verification, evalAdapter),
+      pageText: page,
+      sourceArtifacts: page.sourceArtifacts,
+      lineage: {
+        rawOutputRef: "extraction:run-1:1",
+        verificationRef: "verification:run-1:1",
+        conversionRef: "conversion:run-1:1",
+      },
+    }),
+  );
   const [o] = result.observations;
   if (o.verification.status !== "verified") return "not_verified";
   const value = o.normalized?.value ?? o.parsed?.value;

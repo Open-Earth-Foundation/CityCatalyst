@@ -1,14 +1,21 @@
 // Shared contracts for the PDF extraction service. Files in this folder import
 // each other by relative path and nothing from the rest of the app.
+import { createHash } from "node:crypto";
 import * as z from "zod/v4";
 
 export const CONTRACT_VERSION = "1";
 /**
  * What code established about a claim or an observation. `inconclusive`: code
  * could not establish whether the page supports it; the `kind` of its issue
- * says who resolves it.
+ * says who resolves it. `not_checked`: the check did not run (the check of a
+ * claim against the original document when the model read OCR, until a second
+ * reading exists). `not_applicable`: the check does not apply (the unit of a
+ * notation or of a text value). An observation is neither: its status is
+ * derived on read from its claims (`ObservationStatus`), and a
+ * `sourceArtifact` outcome is never `not_checked`.
  */
-export type FieldStatus = "verified" | "inconclusive" | "failed";
+export type FieldStatus =
+  "verified" | "inconclusive" | "failed" | "not_checked" | "not_applicable";
 type CoreIssueCode =
   | "quote_not_on_page"
   | "number_not_in_quote"
@@ -16,7 +23,8 @@ type CoreIssueCode =
   | "visual_review_required"
   | "interpretation_flagged"
   | "interpretation_unsupported"
-  | "invalid_component";
+  | "invalid_component"
+  | "source_artifact_unavailable";
 /** A check of an adapter prefixes its codes: "ghgi.scope_unresolved". */
 export type IssueCode = CoreIssueCode | `${string}.${string}`;
 export type JobStatus = "queued" | "running" | "completed" | "failed";
@@ -27,11 +35,13 @@ export type FailureCode =
   | "source_changed"
   | "page_text_failed"
   | "attempts_exhausted"
+  | "result_unavailable"
   | "internal_error";
 
 export const extractionRequestSchema = z.object({
   contractVersion: z.literal(CONTRACT_VERSION),
-  requestingModule: z.string().min(1),
+  // The submission table keeps it in a VARCHAR(255).
+  requestingModule: z.string().min(1).max(255),
   ingestItemId: z.string().optional(),
   idempotencyKey: z.uuid(),
   // The caller names the document version. The extractor obtains download
@@ -80,6 +90,8 @@ export const INTERPRETATION_STATEMENTS = [
   "conditional",
   "unclear",
 ] as const;
+export type InterpretationStatement =
+  (typeof INTERPRETATION_STATEMENTS)[number];
 export const INTERPRETATION_QUANTITIES = [
   "absolute",
   "per_unit",
@@ -107,7 +119,7 @@ export const INTERPRETATION_SIGNS = [
  * `multiplier`.
  */
 export interface Interpretation {
-  statement: (typeof INTERPRETATION_STATEMENTS)[number];
+  statement: InterpretationStatement;
   /**
    * Number values only: every kind the amount is, each once ("about 10-15 t
    * per resident" is approximate, range and per_unit); empty when the model
@@ -329,12 +341,20 @@ export interface AdapterField {
    */
   notations?: readonly string[];
   /**
-   * The kinds of amount a number field reports. An amount stays verified only
-   * when the model reads at least one kind and every kind it reads is listed.
-   * Without a list a number field accepts only "absolute". Registration
-   * reports a list on a text field and an empty list.
+   * What the field accepts of the model's reading. A value stays verified only
+   * under a statement and, for an amount, kinds of amount that are listed;
+   * `acceptanceOf` in acceptance.ts decides from the same lists whether the
+   * observation is accepted. `statements`: without a list, only "affirmed".
+   * `quantities`: the kinds of amount a number field reports; the model must
+   * read at least one kind, and every kind it reads must be listed. Without a
+   * list, only "absolute". A text field has no quantity rule. Registration
+   * reports `quantities` on a text field, an empty list and "unclear" among
+   * the statements.
    */
-  acceptedQuantities?: readonly InterpretationQuantity[];
+  accepts?: {
+    statements?: readonly InterpretationStatement[];
+    quantities?: readonly InterpretationQuantity[];
+  };
   /**
    * The structured value this text field is one part of, such as "A2.1b" for
    * the field "A2.1b.name"; the field ID starts with "<group>.". The core
@@ -351,7 +371,11 @@ export interface AdapterAttribute {
   id: string;
   /** What the printed text may be read as; the core adds READING_UNCLEAR. */
   options?: readonly string[];
-  /** The options under which the attribute verifies. Goes with `options`. */
+  /**
+   * The options under which the attribute verifies. Goes with `options`. A
+   * printed attribute read as another option leaves the observation's
+   * acceptance `undetermined`; only the field's `accepts` rejects.
+   */
   accepted?: readonly string[];
 }
 
@@ -382,16 +406,59 @@ export function toSourceRef(source: SourceRef): SourceRef {
   return { documentId: source.documentId, version: source.version };
 }
 
+/**
+ * What a source artifact is: the PDF's own text, the text OCR read, an OCR
+ * text a model corrected, or an image of the page.
+ */
+export type SourceArtifactType =
+  "native_text" | "ocr" | "ocr_corrected" | "page_image";
+
+/**
+ * One text or image of one page that a run gave to a model. The method lists
+ * them; the model never fills provenance, since it does not know which file a
+ * text came from. Its `id` is unique in the run.
+ */
+export interface SourceArtifact {
+  id: string;
+  type: SourceArtifactType;
+  /** 1-based physical page. */
+  page: number;
+  /** The tool and version that made it. */
+  producer: string;
+  /** SHA-256 of the content, in hex. */
+  contentHash: string;
+  /** The artifact a corrected text came from. */
+  derivedFrom?: string;
+  /** Where the stored content is, once it is stored. */
+  storageRef?: string;
+}
+
 export interface FieldOutcome {
   status: FieldStatus;
+  /**
+   * `same_artifact`: the check against the document copies the check against
+   * the artifact, which is the document's own text or an image of its page.
+   */
   method?:
     | "exact_text"
     | "normalized_text"
     | "exact_cell"
     | "column_header"
     | "row_label"
-    | "in_quote";
+    | "in_quote"
+    | "same_artifact";
   issue?: IssueCode;
+}
+
+/**
+ * The two checks of a claim. `sourceArtifact`: against the text the evidence
+ * was read from, as `verifyObservations` and the checks after it leave it.
+ * `originalDocument`: against the document itself (`originalDocumentOutcome`
+ * in provenance.ts).
+ */
+export interface ClaimOutcome {
+  sourceArtifact: FieldOutcome;
+  originalDocument: FieldOutcome;
 }
 
 /**
@@ -400,10 +467,11 @@ export interface FieldOutcome {
  * unit as one the field does not list (`unsupported_unit`; whether a second
  * reading looks first is decided in PR 3). `processing`: more processing can
  * resolve it (a second independent reading, a visual check of a table, another
- * search).
+ * search, the text of a source artifact loaded again).
  * `excluded`: nobody looks again; the model read the value clearly, the field
  * does not accept that reading and code has no reason to doubt it, so the
- * observation is left out. `issueKind` in pipeline.ts decides it.
+ * observation is left out (its `acceptance` is `rejected`). `issueKind` in
+ * pipeline.ts decides it.
  */
 export type IssueKind = "human_judgment" | "processing" | "excluded";
 
@@ -433,7 +501,25 @@ export interface Issue {
  */
 export type IssueDraft = Omit<Issue, "kind">;
 
-export interface CheckedObservation {
+/**
+ * Whether an observation meets what its field and the adapter's attributes
+ * accept, decided by the core from the adapter's declaration (`acceptanceOf`
+ * in acceptance.ts). `accepted`: it meets them. `rejected`: the model read
+ * clearly a statement or kind of amount the field does not accept
+ * (`AdapterField.accepts`) and code has no reason to doubt it; the observation
+ * keeps its value, interpretation and evidence, is left out of the field's
+ * values and needs nobody. `undetermined`: not enough to decide (the
+ * observation failed, code found the reading unsupported or could not tell
+ * which text the evidence was read from, a reading the rule needs is unclear
+ * or missing, or a printed attribute is read as an option it does not accept).
+ */
+export type Acceptance = "accepted" | "rejected" | "undetermined";
+
+/**
+ * One observation as stored: what the run decided about it, fixed by the rule
+ * versions. Its status is derived on read (`ObservationView`).
+ */
+export interface StoredObservation {
   /** "obs_<n>", n from 1, by position in candidates. */
   observationId: string;
   fieldId: string;
@@ -458,63 +544,161 @@ export interface CheckedObservation {
   /**
    * The model's reading of the value, copied as returned. It is model-sourced:
    * code only checks that it fits what is printed and leaves anything other
-   * than an affirmed amount of accepted kinds inconclusive (see
+   * than a statement and kinds of amount the field accepts inconclusive (see
    * `checkInterpretation`).
    */
   interpretation: Interpretation;
+  /** Whether the field accepts the reading (see `acceptanceOf`). */
+  acceptance: Acceptance;
   verification: {
-    status: FieldStatus;
     /** By claim: `value`, `unit` and each attribute. */
-    fields: Partial<Record<string, FieldOutcome>>;
+    fields: Partial<Record<string, ClaimOutcome>>;
     ruleVersion: string;
   };
 }
 
 /**
- * Whether the extractor returned something for a field, apart from whether it
- * verified. `found`: at least one observation, whatever its verification
- * status. `not_found_in_scope`: no observation, and the pages in
- * `pagesSearched` were searched for the field. `not_searched`: no observation
- * and no page searched for the field.
+ * The status of an observation, derived on read from what is stored and never
+ * stored itself (`observationStatus` in result-view.ts). `failed`: a claim
+ * failed. Else `inconclusive`: a claim is inconclusive or not checked, an
+ * issue names the observation, or no claim's check applies. Else `verified`.
+ * Each claim counts by its `sourceArtifact` outcome; one that is
+ * `not_applicable` counts for nothing.
  */
-export type FieldCoverageState =
-  "found" | "not_found_in_scope" | "not_searched";
+export type ObservationStatus = Extract<
+  FieldStatus,
+  "verified" | "inconclusive" | "failed"
+>;
+
+/**
+ * What the method reports it searched for a field, within the requested
+ * scope. Stored. `not_searched`: no page. `partial`: some pages of the
+ * document. `complete`: every page. `unknown`: code cannot establish what was
+ * searched (no report for the field, only pages outside the document, or a
+ * document whose page count is unknown with pages reported). Complete
+ * coverage does not mean that every value was extracted. `fieldCoverage` in
+ * coverage.ts decides it.
+ */
+export type CoverageState = "not_searched" | "partial" | "complete" | "unknown";
+
+/**
+ * Whether anything was found for a field, derived from its observations and
+ * its coverage and never stored (`extractionState` in coverage.ts). `found`:
+ * one or more observations, whatever their verification. `not_found_in_scope`:
+ * none, and coverage `partial` or `complete`. `undetermined`: none, and
+ * coverage `not_searched` or `unknown`.
+ */
+export type ExtractionState = "found" | "not_found_in_scope" | "undetermined";
 
 export interface FieldCoverage {
   fieldId: string;
-  state: FieldCoverageState;
-  /** Physical pages the method reports it searched for this field, sorted. */
-  pagesSearched: number[];
+  coverage: CoverageState;
+  /**
+   * The pages of the document the method reports it searched for this field,
+   * sorted, each once. Pages outside the document are left out.
+   */
+  pagesReported: number[];
 }
 
-export interface CheckedResult {
+/**
+ * One evidence item as stored. `sourceArtifact`: the artifact it was read
+ * from; null when its page has none or several (`assignSourceArtifacts` in
+ * provenance.ts).
+ */
+export interface StoredEvidence extends z.infer<
+  typeof candidateEvidenceSchema
+> {
+  documentId: string;
+  version: number;
+  sourceArtifact: string | null;
+}
+
+/**
+ * A run's result as stored: the outcomes its rules decided when it ran, which
+ * the rule versions fix, and what the model returned. It holds nothing that
+ * can be derived from the rest: `toResultView` in result-view.ts derives that
+ * on read, so no two fields can contradict each other.
+ */
+export interface StoredResult {
   contractVersion: "1";
   runId: string;
   source: SourceRef;
   adapter: { id: string; version: string };
-  observations: CheckedObservation[];
-  evidence: Array<
-    CandidateOutput["evidence"][number] & {
-      documentId: string;
-      version: number;
-    }
-  >;
+  /** The artifacts the method gave the model, each once. */
+  sourceArtifacts: SourceArtifact[];
+  observations: StoredObservation[];
+  evidence: StoredEvidence[];
   coverage: {
     requestedScope: string;
     documentPages: number | null;
-    modelReportedReviewed: number;
-    pagesWithVerifiedEvidence: number;
-    /** One entry per adapter field: what was searched, separate from verification. */
+    /**
+     * One entry per adapter field: what was searched, apart from what was
+     * found and from verification.
+     */
     fields: FieldCoverage[];
   };
   issues: Issue[];
-  /** The worst observation status; `inconclusive` when there is no observation, never `verified`. */
-  qualityStatus: FieldStatus;
   lineage: {
     rawOutputRef: string;
     verificationRef: string;
     conversionRef: string;
   };
+}
+
+/**
+ * The observations counted by status and by acceptance; derived on read. An
+ * empty result is all zeros: its coverage and issues explain it.
+ */
+export interface Summary {
+  observations: number;
+  verified: number;
+  inconclusive: number;
+  failed: number;
+  accepted: number;
+  rejected: number;
+  undetermined: number;
+}
+
+/** An observation as read: the stored one with its status. */
+export interface ObservationView extends Omit<
+  StoredObservation,
+  "verification"
+> {
+  verification: StoredObservation["verification"] & {
+    status: ObservationStatus;
+  };
+}
+
+/** The coverage of a field as read: what was searched, and what was found. */
+export interface FieldCoverageView extends FieldCoverage {
+  extraction: ExtractionState;
+}
+
+/**
+ * A result as the API returns it: the stored result and what `toResultView`
+ * derives from it, never stored.
+ */
+export interface ResultView extends Omit<
+  StoredResult,
+  "observations" | "coverage"
+> {
+  observations: ObservationView[];
+  coverage: Omit<StoredResult["coverage"], "fields"> & {
+    /** The pages of the document that the method reports it searched for any field, each once. */
+    modelReportedReviewed: number;
+    /** The pages cited by a value whose check against its artifact verified, each once. */
+    pagesWithVerifiedEvidence: number;
+    fields: FieldCoverageView[];
+  };
+  summary: Summary;
+  /** Whether an issue needs a person's judgment (`human_judgment`). */
+  reviewRequired: boolean;
+  /**
+   * Whether more processing is due: a `processing` issue, or a field whose
+   * coverage is not `complete`, since another search may find more. An empty
+   * result whose fields were all searched in full needs none.
+   */
+  processingRequired: boolean;
 }
 
 export interface UsageRecord {
@@ -535,26 +719,40 @@ export interface AcceptedResponse {
   }>;
 }
 
+/**
+ * What `runStatusFrom` in result-view.ts needs of a run the host stores. The
+ * host maps its job record to it.
+ */
+export interface RunRecord {
+  runId: string;
+  source: SourceRef;
+  adapter: { id: string; version: string };
+  status: JobStatus;
+  queuedAt: Date;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  errorCode: FailureCode | null;
+  errorMessage: string | null;
+  usage: UsageRecord | null;
+}
+
+/**
+ * A run as the API reports it. `reviewRequired`, `processingRequired`,
+ * `summary` and `coverage` come from the view of its stored result, and are
+ * null until it has one.
+ */
 export interface RunStatus {
   runId: string;
   source: SourceRef;
   adapter: { id: string; version: string };
   status: JobStatus;
+  /** `extraction-result:<runId>` once the run completed. */
   resultRef: string | null;
-  /** Whether an issue needs a person's judgment (`human_judgment`). */
   reviewRequired: boolean | null;
-  /**
-   * Whether more processing is due: a `processing` issue, a result with no
-   * observation, or a field that was never searched.
-   */
   processingRequired: boolean | null;
-  counts: {
-    candidates: number;
-    verified: number;
-    inconclusive: number;
-    failed: number;
-  } | null;
-  coverage: CheckedResult["coverage"] | null;
+  summary: Summary | null;
+  coverage: ResultView["coverage"] | null;
+  /** Only for a failed run. */
   failure: { code: FailureCode; message: string } | null;
   timings: {
     queuedAt: string;
@@ -581,11 +779,27 @@ export interface ExtractionAdapter<Ctx = unknown> {
   fields: readonly AdapterField[];
   /** The context each observation prints next to its value and unit. */
   attributes: readonly AdapterAttribute[];
-  checks: Array<(observations: CheckedObservation[]) => IssueDraft[]>;
+  /**
+   * The adapter's domain checks, run on the observations once the core has
+   * checked them. The `acceptance` a check sees comes from the verifier's, the
+   * conversion's and the group check's issues only, not from the issues the
+   * checks raise (theirs or `invalid_component`): the core decides each
+   * observation's acceptance again once every check has run.
+   */
+  checks: Array<(observations: StoredObservation[]) => IssueDraft[]>;
 }
 
-/** "<stage>:<jobId>:<attempt>" */
-export type ArtifactRef = string;
+/** The stages of a run, in the order it runs them. */
+export const STAGES = [
+  "request",
+  "source",
+  "extraction",
+  "parsing",
+  "verification",
+  "conversion",
+  "result",
+] as const;
+export type Stage = (typeof STAGES)[number];
 
 export interface ExtractionMethodInput {
   source: SourceRef;
@@ -593,6 +807,8 @@ export interface ExtractionMethodInput {
   adapter: { id: string; version: string };
   scope: ExtractionRequest["scope"];
   context: unknown;
+  /** The texts and images the run prepared: today the OCR text of each page. */
+  sourceArtifacts: SourceArtifact[];
 }
 
 export type MethodCheckpoint = Record<string, unknown>;
@@ -602,13 +818,16 @@ export interface ExtractionIssue {
   message: string;
 }
 
-// rawOutput is the raw value; the runner stores it and turns it into an ArtifactRef.
+// rawOutput is the raw value; the runner stores it with the extraction stage's
+// artifact, and the result's lineage names that artifact's row ID.
 export type ExtractionStep =
   | { state: "pending"; checkpoint: MethodCheckpoint }
   | {
       state: "complete";
       rawOutput: unknown;
       candidates: unknown;
+      /** The ones of `ExtractionMethodInput.sourceArtifacts` the method gave the model. */
+      sourceArtifacts: SourceArtifact[];
       usage: {
         model: string | null;
         promptTokens: number;
@@ -638,4 +857,78 @@ export class ExtractionStageError extends Error {
     super(message);
     this.name = "ExtractionStageError";
   }
+}
+
+/**
+ * An object a store holds: its key, and the SHA-256 (hex) and size of exactly
+ * the bytes it uploaded.
+ */
+export interface StoredObject {
+  key: string;
+  sha256: string;
+  bytes: number;
+}
+
+/**
+ * Where a run keeps its artifacts and its result, as JSON. The host implements
+ * it on S3 (`host/s3-artifact-store.ts`); tests use an in-memory one. Keys come
+ * from artifact-keys.ts and hold IDs only. The database records what `putJson`
+ * returns and is the source of truth, so `getJson` reads an object only with
+ * the SHA-256 recorded for it. A missing object, a failed download, another
+ * SHA-256 or bytes that are not JSON are `result_unavailable`. Every store
+ * encodes and checks with `encodeStoredJson` and `decodeStoredJson`, so all of
+ * them hash the same bytes and fail the same way.
+ */
+export interface ArtifactStore {
+  putJson(key: string, value: unknown): Promise<StoredObject>;
+  getJson(key: string, expectedSha256: string): Promise<unknown>;
+}
+
+const sha256Hex = (bytes: Buffer) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * The bytes a store uploads for a value, its `JSON.stringify` text in UTF-8,
+ * with their SHA-256 and size. A value with no JSON text (undefined, a
+ * function) is a programming error.
+ */
+export function encodeStoredJson(
+  key: string,
+  value: unknown,
+): { body: Buffer; stored: StoredObject } {
+  const text = JSON.stringify(value) as string | undefined;
+  if (text === undefined) {
+    throw new Error(`The value for ${key} has no JSON text`);
+  }
+  const body = Buffer.from(text, "utf8");
+  return { body, stored: { key, sha256: sha256Hex(body), bytes: body.length } };
+}
+
+/**
+ * The value of the bytes a store read for `key`, once their SHA-256 is the
+ * recorded one. Another SHA-256 or bytes that are not JSON are
+ * `result_unavailable`.
+ */
+export function decodeStoredJson(
+  key: string,
+  body: Buffer,
+  expectedSha256: string,
+): unknown {
+  if (sha256Hex(body) !== expectedSha256) throw storedObjectUnavailable(key);
+  try {
+    return JSON.parse(body.toString("utf8"));
+  } catch {
+    throw storedObjectUnavailable(key);
+  }
+}
+
+/**
+ * What a store throws when it cannot read an object as recorded. The message
+ * names the key, which holds IDs only, and never the content or the cause.
+ */
+export function storedObjectUnavailable(key: string): ExtractionStageError {
+  return new ExtractionStageError(
+    "result_unavailable",
+    `The stored object ${key} is unavailable`,
+  );
 }
